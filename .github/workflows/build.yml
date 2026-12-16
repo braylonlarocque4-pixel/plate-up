@@ -22,8 +22,7 @@ jobs:
       - name: Prepare web folder
         run: |
           mkdir -p www
-          cp index.html manifest.webmanifest sw.js icon-*.png www/
-          cp -r js lib www/
+          rsync -av --exclude='www' --exclude='.git' --exclude='.github' --exclude='firestore.rules' --exclude='README.txt' ./ www/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -46,8 +45,7 @@ jobs:
       - name: Wrap with Capacitor & Build APK
         run: |
           mkdir -p www
-          cp index.html manifest.webmanifest sw.js icon-*.png www/
-          cp -r js lib www/
+          rsync -av --exclude='www' --exclude='.git' --exclude='.github' --exclude='firestore.rules' --exclude='README.txt' ./ www/
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "Plate Up" "com.plateup.app" --web-dir www
@@ -70,8 +68,7 @@ jobs:
       - name: Wrap with Capacitor & Build Unsigned IPA
         run: |
           mkdir -p www
-          cp index.html manifest.webmanifest sw.js icon-*.png www/
-          cp -r js lib www/
+          rsync -av --exclude='www' --exclude='.git' --exclude='.github' --exclude='firestore.rules' --exclude='README.txt' ./ www/
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/ios
           npx cap init "Plate Up" "com.plateup.app" --web-dir www
