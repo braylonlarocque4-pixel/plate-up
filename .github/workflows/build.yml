@@ -30,7 +30,7 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v4
 
-  # 2. Build Android Debug APK (Free Linux runner)
+  # 2. Build Auto-Updating Android APK
   build-android:
     runs-on: ubuntu-latest
     steps:
@@ -48,7 +48,17 @@ jobs:
           rsync -av --exclude='www' --exclude='.git' --exclude='.github' --exclude='firestore.rules' --exclude='README.txt' ./ www/
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "Plate Up" "com.plateup.app" --web-dir www
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.plateup.app",
+            "appName": "Plate Up",
+            "webDir": "www",
+            "server": {
+              "url": "https://github.io",
+              "cleartext": true
+            }
+          }
+          EOF
           npx cap add android
           npx cap sync android
           cd android && chmod +x gradlew && ./gradlew assembleDebug
@@ -57,9 +67,9 @@ jobs:
           name: android-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-  # 3. Build Unsigned iOS IPA (Free macOS runner for public repos)
+  # 3. Build Auto-Updating Unsigned iOS IPA
   build-ios:
-    runs-on: macos-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,7 +81,17 @@ jobs:
           rsync -av --exclude='www' --exclude='.git' --exclude='.github' --exclude='firestore.rules' --exclude='README.txt' ./ www/
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/ios
-          npx cap init "Plate Up" "com.plateup.app" --web-dir www
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.plateup.app",
+            "appName": "Plate Up",
+            "webDir": "www",
+            "server": {
+              "url": "https://github.io",
+              "cleartext": true
+            }
+          }
+          EOF
           npx cap add ios
           npx cap sync ios
           xcodebuild -project ios/App/App.xcodeproj \
@@ -90,9 +110,10 @@ jobs:
           name: ios-ipa
           path: app-unsigned.ipa
 
-  # 4. Publish both APK and IPA to GitHub Releases
+  # 4. Publish available APK and/or IPA to GitHub Releases
   publish-release:
     needs: [build-android, build-ios]
+    if: always() && (needs.build-android.result == 'success' || needs.build-ios.result == 'success')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -103,3 +124,4 @@ jobs:
           files: |
             android-apk/app-debug.apk
             ios-ipa/app-unsigned.ipa
+          fail_on_unmatched_files: false
