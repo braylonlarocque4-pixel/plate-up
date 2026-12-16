@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   # 1. Deploy live PWA to GitHub Pages
+    # 1. Deploy live PWA to GitHub Pages
   deploy-web:
     runs-on: ubuntu-latest
     environment:
@@ -23,12 +24,15 @@ jobs:
         run: |
           mkdir -p www
           rsync -av --exclude='www' --exclude='.git' --exclude='.github' --exclude='firestore.rules' --exclude='README.txt' ./ www/
+          tar -cvf artifact.tar -C www .
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          path: 'www'
+          name: github-pages
+          path: artifact.tar
       - id: deployment
         uses: actions/deploy-pages@v4
+
 
   # 2. Build Auto-Updating Android APK
   build-android:
