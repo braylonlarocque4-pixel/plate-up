@@ -122,6 +122,5 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Release v1.0.${{ github.run_number }}
           files: |
-            android-apk/app-debug.apk
-            ios-ipa/app-unsigned.ipa
-          fail_on_unmatched_files: false
+            android-apk/*
+            ios-ipa/*
