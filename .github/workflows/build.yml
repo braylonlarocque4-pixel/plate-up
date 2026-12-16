@@ -24,7 +24,7 @@ jobs:
           mkdir -p www
           rsync -av --exclude='www' --exclude='.git' --exclude='.github' --exclude='firestore.rules' --exclude='README.txt' ./ www/
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: 'www'
       - id: deployment
