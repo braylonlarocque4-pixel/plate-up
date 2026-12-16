@@ -1,0 +1,47 @@
+rules_version = '2';
+// Plate Up security rules. Paste all of this into Firestore Database > Rules, then click Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    // The owner is whoever signs in with this email AND has verified it.
+    function isOwner() {
+      return signedIn()
+        && request.auth.token.email == 'braylonlarocque4@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    function rolesDoc() { return /databases/$(database)/documents/admin/roles; }
+    function isAdmin() {
+      return isOwner() || (signedIn() && exists(rolesDoc()) && request.auth.uid in get(rolesDoc()).data.admins);
+    }
+    function bansDoc() { return /databases/$(database)/documents/admin/bans; }
+    function notBanned() {
+      return !exists(bansDoc()) || !(request.auth.uid in get(bansDoc()).data.ids);
+    }
+
+    // Public profiles: everyone signed in can read; you can only write your own; the owner can fix or delete any.
+    match /profiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if (signedIn() && request.auth.uid == uid && notBanned()) || isOwner();
+      allow delete: if isOwner() || (signedIn() && request.auth.uid == uid);
+    }
+
+    // Private data (workouts, settings, body weight, gender): only that person. Not even the owner.
+    match /data/users/{uid}/{doc=**} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Support tickets: the person who sent it, plus the owner and admins.
+    match /tickets/{uid} {
+      allow read, write: if (signedIn() && request.auth.uid == uid) || isAdmin();
+    }
+
+    // Admin settings.
+    match /admin/ownercheck { allow read: if isOwner(); allow write: if false; }
+    match /admin/roles     { allow read: if signedIn(); allow write: if isOwner(); }
+    match /admin/bans      { allow read: if signedIn(); allow write: if isOwner(); }
+    match /admin/streaks   { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /admin/trophies  { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /admin/hidden    { allow read: if signedIn(); allow write: if isAdmin(); }
+  }
+}
