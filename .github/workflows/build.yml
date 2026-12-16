@@ -54,7 +54,7 @@ jobs:
             "appName": "Plate Up",
             "webDir": "www",
             "server": {
-              "url": "https://github.io",
+              "url": "https://braylonlarocque4-pixel.github.io/plate-up/",
               "cleartext": true
             }
           }
@@ -87,7 +87,7 @@ jobs:
             "appName": "Plate Up",
             "webDir": "www",
             "server": {
-              "url": "https://github.io",
+              "url": "https://braylonlarocque4-pixel.github.io/plate-up/",
               "cleartext": true
             }
           }
