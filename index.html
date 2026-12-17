@@ -865,8 +865,8 @@ function queue(key,fn){
     if(dirty.delete(key))saveDirty();
     return true;
   }).catch(e=>{
-    const c=String(e?.code||'').replace(/^firestore\\//,'');
-    if(S.cloud&&OWN(key)&&(!c||c==='unavailable'||c==='resource_exhausted'||c==='revoked'||c==='deadline-exceeded'||c==='cancelled'||c==='unknown'||c==='internal')){
+    const c=String(e?.code||'').replace(/^firestore\//,'');
+    if(S.cloud&&OWN(key)&&(!c||c==='unavailable'||c==='resource_exhausted'||c==='resource-exhausted'||c==='revoked'||c==='deadline-exceeded'||c==='cancelled'||c==='unknown'||c==='internal')){
       dirty.add(key);saveDirty();
       if(Date.now()-offToasted>60000){offToasted=Date.now();toast('Saved on this device. It’ll sync when you’re back online.')}
     } else toast(errMsg(e));
@@ -891,7 +891,7 @@ addEventListener('online',()=>{S.online=true;resync();render()});
 addEventListener('offline',()=>{S.online=false;render()});
 setInterval(resync,20000);
 function errMsg(e){
-  const c=String(e?.code||'').replace(/^firestore\\//,'');
+  const c=String(e?.code||'').replace(/^firestore\//,'');
   if(c==='permission-denied')return 'Firebase denied this save (permission-denied). Check the published Firestore rules for this signed-in account and document path.';
   if(c==='unauthenticated')return 'You are signed out. Sign in again, then retry.';
   if(c==='failed-precondition')return 'Firebase requires a database or configuration change before this save can complete.';
