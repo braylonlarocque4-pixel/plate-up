@@ -71,7 +71,7 @@ jobs:
 
   # 3. Build Auto-Updating Unsigned iOS IPA
   build-ios:
-    runs-on: macos-15
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
