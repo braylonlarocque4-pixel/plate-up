@@ -48,7 +48,7 @@ jobs:
           mkdir -p www
           rsync -a --exclude='www' --exclude='.git' --exclude='.github' --exclude='firestore.rules' --exclude='README.txt' ./ www/
           npm init -y
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/local-notifications@7 @capacitor/haptics@7 @capacitor-community/keep-awake@7.1.0
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.plateup.app",
@@ -80,7 +80,7 @@ jobs:
           mkdir -p www
           rsync -a --exclude='www' --exclude='.git' --exclude='.github' --exclude='firestore.rules' --exclude='README.txt' ./ www/
           npm init -y
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7 @capacitor/local-notifications@7 @capacitor/haptics@7 @capacitor-community/keep-awake@7.1.0
           cat << 'EOF' > capacitor.config.json
           {
             "appId": "com.plateup.app",
