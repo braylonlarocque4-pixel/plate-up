@@ -11,7 +11,7 @@ firebase.initializeApp({
 (function(){
 const auth=firebase.auth(),fs=firebase.firestore();
 try{fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
-const mapErr=e=>{const c=e&&e.code;return {code:c==='permission-denied'?'invalid_argument':c==='failed-precondition'?'invalid_argument':c||'unavailable',message:(e&&e.message)||''}};
+const mapErr=e=>{const c=e&&e.code;return {code:c||'unavailable',message:(e&&e.message)||''}};
 const wrapP=p=>p.catch(e=>{throw mapErr(e)});
 const docApi=path=>{const r=fs.doc(path);return {
   id:r.id,path,
