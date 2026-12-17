@@ -934,8 +934,8 @@ function deleteWorkout(id){
 }
 function publicSummary(){
   const s=ctxStats(S.workouts,S.profile);
-  const recent=S.workouts.slice(0,12).map(w=>({id:w.id,date:w.date,u:w.u,vol:Math.round(wVol(w)),ex:w.ex.map(e=>({n:e.n,sets:e.sets.map(x=>[+x.w||0,+x.r||0])}))}));
-  let records=Object.entries(s.best).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([n,v])=>[n.slice(0,60),Math.round(v)]);
+  const recent=S.workouts.slice(0,12).map(w=>({id:w.id,date:w.date,u:w.u,vol:Math.round(wVol(w)),ex:w.ex.map(e=>({n:e.n,sets:e.sets.map(x=>({w:+x.w||0,r:+x.r||0}))}))}));
+  let records=Object.entries(s.best).sort((a,b)=>b[1]-a[1]).slice(0,10).map(([n,v])=>({n:n.slice(0,60),v:Math.round(v)}));
   if(S.profile?.vis==='me'){recent.length=0;records=[]}
   return {stats:{count:s.count,streak:s.streak,maxStreak:s.maxStreak,level:s.level,xp:s.xp,vol:Math.round(s.vol),prs:s.prs},recent,records,
     pinned:(S.profile.pinned||[]).filter(id=>{const t=TR.find(x=>x.id===id);return t&&earned(t,s)})};
@@ -1464,12 +1464,12 @@ function sheetHtml(){
     const p=S.profiles[sh.id];if(!p)return '';
     const s={...p.stats,xp:p.stats?.xp||0,level:p.stats?.level||1,count:p.stats?.count||0,streak:shownStreak(sh.id,p),prs:p.stats?.prs||0,vol:p.stats?.vol||0};
     const blk=iBlocked(sh.id);
-    const recs=Array.isArray(p.records)?p.records.filter(r=>Array.isArray(r)&&r.length===2):[];
+    const recs=Array.isArray(p.records)?p.records.map(r=>Array.isArray(r)&&r.length===2?r:(r&&typeof r.n==='string'?[r.n,r.v]:null)).filter(Boolean):[];
     const see=canSee(sh.id,p),wl=see?(p.recent||[]).filter(w=>!S.hidden.includes(sh.id+':'+w.id)).slice(0,8):[];
     b=profileHead(p,s,sh.id)+(blk?`<div class="note">You blocked @${esc(p.username)}.</div>`:'')
      +`<div class="card"><h2>Trophy showcase</h2>${showcase(p.pinned,false)}</div>`
      +(!see?`<div class="card"><h2>Workouts</h2><p class="mute" style="margin:0">@${esc(p.username)} keeps their workouts and records private.</p></div>`:`<div class="card"><h2>Personal records</h2>${recs.length?recs.map(([n,v])=>`<div class="prow"><span style="text-transform:capitalize">${esc(n)}</span><b>${fmt(fromLb(+v||0))} ${unit()}</b></div>`).join(''):'<p class="mute">No records yet.</p>'}</div>`
-     +`<div class="card"><h2>Recent workouts</h2>${wl.map(w=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between"><b>${new Date(w.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</b><span class="mute">${fmt(fromLb(+w.vol||0))} ${unit()} moved</span></div>${(w.ex||[]).map(e=>`<div class="mute"><b style="color:var(--ink)">${esc(e.n)}</b> ${esc((e.sets||[]).map(x=>`${x[0]}×${x[1]}`).join(', '))} ${esc(w.u||'lb')}</div>`).join('')}</div>`).join('')||'<p class="mute">No workouts yet.</p>'}</div>`)
+     +`<div class="card"><h2>Recent workouts</h2>${wl.map(w=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between"><b>${new Date(w.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</b><span class="mute">${fmt(fromLb(+w.vol||0))} ${unit()} moved</span></div>${(w.ex||[]).map(e=>`<div class="mute"><b style="color:var(--ink)">${esc(e.n)}</b> ${esc((e.sets||[]).map(x=>`${Array.isArray(x)?x[0]:x.w}×${Array.isArray(x)?x[1]:x.r}`).join(', '))} ${esc(w.u||'lb')}</div>`).join('')}</div>`).join('')||'<p class="mute">No workouts yet.</p>'}</div>`)
      +`
     ${sh.id!==S.me?`<button class="btn-wide ${blk?'':'ghost danger'}" style="margin-top:10px" data-a="${blk?'unblock':'block'}" data-id="${esc(sh.id)}">${blk?'Unblock':'Block'} @${esc(p.username)}</button>`:''}`;
   }else if(sh.k==='tinfo'){
