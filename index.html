@@ -861,10 +861,16 @@ const OWN=k=>k==='profile'||k==='settings'||k==='current'||/^w./.test(k)||k==='t
 function saveDirty(){if(S.cloud)ls.set('ll_dirty_'+S.me,[...dirty])}
 let offToasted=0;
 function queue(key,fn){
-  Q[key]=(Q[key]||Promise.resolve()).then(fn).then(()=>{if(dirty.delete(key))saveDirty()}).catch(e=>{
-    const c=e?.code;
-    if(S.cloud&&OWN(key)&&(!c||c==='unavailable'||c==='resource_exhausted'||c==='revoked')){dirty.add(key);saveDirty();if(Date.now()-offToasted>60000){offToasted=Date.now();toast('Saved on this device. It’ll sync when you’re back online.')}}
-    else toast(errMsg(e));
+  Q[key]=(Q[key]||Promise.resolve()).then(fn).then(()=>{
+    if(dirty.delete(key))saveDirty();
+    return true;
+  }).catch(e=>{
+    const c=String(e?.code||'').replace(/^firestore\\//,'');
+    if(S.cloud&&OWN(key)&&(!c||c==='unavailable'||c==='resource_exhausted'||c==='revoked'||c==='deadline-exceeded'||c==='cancelled'||c==='unknown'||c==='internal')){
+      dirty.add(key);saveDirty();
+      if(Date.now()-offToasted>60000){offToasted=Date.now();toast('Saved on this device. It’ll sync when you’re back online.')}
+    } else toast(errMsg(e));
+    return false;
   });
   return Q[key];
 }
@@ -885,10 +891,14 @@ addEventListener('online',()=>{S.online=true;resync();render()});
 addEventListener('offline',()=>{S.online=false;render()});
 setInterval(resync,20000);
 function errMsg(e){
-  const c=e?.code;
-  if(c==='invalid_argument')return 'You can only view this app. Ask its owner to invite you as an Editor so your account can save.';
-  if(c==='quota_exceeded')return 'Storage is full. Delete some old workouts and try again.';
-  return 'Couldn’t save. Check your connection and try again.';
+  const c=String(e?.code||'').replace(/^firestore\\//,'');
+  if(c==='permission-denied')return 'Firebase denied this save (permission-denied). Check the published Firestore rules for this signed-in account and document path.';
+  if(c==='unauthenticated')return 'You are signed out. Sign in again, then retry.';
+  if(c==='failed-precondition')return 'Firebase requires a database or configuration change before this save can complete.';
+  if(c==='unavailable'||c==='deadline-exceeded')return 'Firebase is temporarily unreachable. Check the connection and retry.';
+  if(c==='resource-exhausted'||c==='quota-exceeded')return 'Firebase quota is exhausted. Check your project usage.';
+  if(c==='invalid-argument')return 'Firebase rejected the data being saved (invalid-argument).';
+  return 'Couldn’t save to Firebase ('+(c||'unknown error')+'). '+(e?.message||'Please retry.');
 }
 function persistLocal(){if(S.cloud)return cacheNow();ls.set('ll_profile',S.profile);ls.set('ll_workouts',S.workouts);ls.set('ll_current',S.current);ls.set('ll_settings',S.settings)}
 const base=()=>'data/users/'+S.me;
@@ -2083,7 +2093,7 @@ document.addEventListener('click',async ev=>{
   case 'close':S.sheet=null;S.keepScroll=true;render();break;
   case 'scrim':S.sheet=null;S.keepScroll=true;render();break;
   case 'yes':{const f=S.sheet.fn,back=S.sheet.back||null;S.sheet=back;f();S.keepScroll=true;render();break}
-  case 'follow':{const f=[...new Set([...(S.profile.following||[]),id])].slice(0,200);saveProfile({following:f});toast('Friend added');S.keepScroll=true;render();break}
+  case 'follow':{const f=[...new Set([...(S.profile.following||[]),id])].slice(0,200);const saved=await saveProfile({following:f});if(S.cloud&&saved===false)break;toast('Friend added');S.keepScroll=true;render();break}
   case 'unfollow':confirmBox('Remove friend?','You’ll stop seeing their workouts. They won’t be told.','Remove',()=>saveProfile({following:(S.profile.following||[]).filter(x=>x!==id)}));break;
   case 'bump':{const k=b.dataset.k,m={...(S.profile.bumps||{})};if(m[k])delete m[k];else m[k]=Date.now();
     const keys=Object.keys(m);if(keys.length>300)keys.sort((x,y)=>m[x]-m[y]).slice(0,keys.length-300).forEach(x=>delete m[x]);
