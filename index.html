@@ -897,7 +897,7 @@ function errMsg(e){
   if(c==='failed-precondition')return 'Firebase requires a database or configuration change before this save can complete.';
   if(c==='unavailable'||c==='deadline-exceeded')return 'Firebase is temporarily unreachable. Check the connection and retry.';
   if(c==='resource-exhausted'||c==='quota-exceeded')return 'Firebase quota is exhausted. Check your project usage.';
-  if(c==='invalid-argument')return 'Firebase rejected the data being saved (invalid-argument).';
+  if(c==='invalid-argument')return 'Firebase rejected the data being saved (invalid-argument): '+(e?.message||'No further details provided by Firebase.');
   return 'Couldn’t save to Firebase ('+(c||'unknown error')+'). '+(e?.message||'Please retry.');
 }
 function persistLocal(){if(S.cloud)return cacheNow();ls.set('ll_profile',S.profile);ls.set('ll_workouts',S.workouts);ls.set('ll_current',S.current);ls.set('ll_settings',S.settings)}
