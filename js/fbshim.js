@@ -37,6 +37,18 @@ const user={
 };
 window.claude={use:async n=>n==='db'?db:n==='user'?user:null};
 window.FB_LOGOUT=()=>{try{localStorage.removeItem('ll_session')}catch(e){}auth.signOut().then(()=>location.reload())};
+/* account changes from Settings > Account. Each one re-checks the current password first. */
+const AMSG={'auth/invalid-email':'That email doesn’t look right.','auth/email-already-in-use':'That email already has an account.','auth/weak-password':'Use at least 8 characters.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No internet connection. Try again when you’re online.','auth/operation-not-allowed':'Email changes are turned off for this app.'};
+const reauth=async cur=>{const u=auth.currentUser;if(!u)throw {message:'You’re signed out. Log in again.'};if(!cur)throw {message:'Enter your current password.'};
+  try{await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,cur))}
+  catch(e){throw {message:/invalid-credential|wrong-password|missing-password|invalid-login/.test(e.code||'')?'Your current password is wrong.':AMSG[e.code]||'Couldn’t check your password. Try again.'}}};
+window.FB_ACCOUNT={
+  email:()=>auth.currentUser?auth.currentUser.email:'',
+  reauth,
+  changePassword:async(cur,nw)=>{await reauth(cur);try{await auth.currentUser.updatePassword(nw)}catch(e){throw {message:AMSG[e.code]||'Couldn’t change your password. Try again.'}}},
+  changeEmail:async(cur,em)=>{await reauth(cur);try{await auth.currentUser.verifyBeforeUpdateEmail(em)}catch(e){throw {message:AMSG[e.code]||'Couldn’t change your email. Try again.'}}},
+  deleteUser:()=>auth.currentUser?auth.currentUser.delete():Promise.resolve()
+};
 
 /* ---------- sign-in screen ---------- */
 const $=s=>document.querySelector(s);
