@@ -10,6 +10,7 @@ firebase.initializeApp({
 });
 (function(){
 const auth=firebase.auth(),fs=firebase.firestore();
+try{fs.settings({experimentalAutoDetectLongPolling:true,merge:true})}catch(e){}
 try{fs.enablePersistence({synchronizeTabs:true}).catch(()=>{})}catch(e){}
 const mapErr=e=>{const c=e&&e.code;return {code:c||'unavailable',message:(e&&e.message)||''}};
 const wrapP=p=>p.catch(e=>{throw mapErr(e)});
