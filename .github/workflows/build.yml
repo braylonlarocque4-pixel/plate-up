@@ -57,7 +57,7 @@ jobs:
             "appName": "Plate Up",
             "webDir": "www",
             "server": {
-              "url": "https://braylonlarocque4-pixel.github.io/plate-up/"
+              "url": "https://plateupworkoutapp.github.io/plate-up/"
             }
           }
           EOF
