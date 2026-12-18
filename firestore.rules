@@ -36,12 +36,38 @@ service cloud.firestore {
       allow read, write: if (signedIn() && request.auth.uid == uid) || isAdmin();
     }
 
+    // Ids an admin may NOT edit streaks or trophies for: every admin and the owner.
+    function staffIds() {
+      return get(rolesDoc()).data.admins.concat([get(rolesDoc()).data.owner]);
+    }
+    // Keys changed in a doc shaped { map: { <uid>: ... } }.
+    function changedKeys(path) {
+      return exists(path)
+        ? request.resource.data.map.diff(get(path).data.map).affectedKeys()
+        : request.resource.data.map.keys().toSet();
+    }
+    function adminMayEdit(path) {
+      return isOwner() || (isAdmin() && exists(rolesDoc()) && !changedKeys(path).hasAny(staffIds()));
+    }
+
+    // Ban requests: an admin asks (with a reason), only the owner can approve or decline (delete).
+    match /banreqs/{target} {
+      allow create: if isAdmin() && !isOwner()
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 5
+        && request.resource.data.reason.size() <= 300
+        && !(target in get(rolesDoc()).data.admins);
+      allow read: if isOwner() || (signedIn() && resource.data.by == request.auth.uid);
+      allow update, delete: if isOwner();
+    }
+
     // Admin settings.
     match /admin/ownercheck { allow read: if isOwner(); allow write: if false; }
     match /admin/roles     { allow read: if signedIn(); allow write: if isOwner(); }
     match /admin/bans      { allow read: if signedIn(); allow write: if isOwner(); }
-    match /admin/streaks   { allow read: if signedIn(); allow write: if isAdmin(); }
-    match /admin/trophies  { allow read: if signedIn(); allow write: if isAdmin(); }
+    match /admin/streaks   { allow read: if signedIn(); allow write: if adminMayEdit(/databases/$(database)/documents/admin/streaks); }
+    match /admin/trophies  { allow read: if signedIn(); allow write: if adminMayEdit(/databases/$(database)/documents/admin/trophies); }
     match /admin/hidden    { allow read: if signedIn(); allow write: if isAdmin(); }
   }
 }

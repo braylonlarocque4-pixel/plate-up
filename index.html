@@ -771,7 +771,7 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 
 const S={mode:'boot',cloud:false,db:null,user:null,me:null,viewer:null,owner:false,sample:null,
   profile:null,profiles:{},workouts:[],current:null,settings:{source:'lib',unit:'lb',rest:90,autoRest:false,custom:[]},exMenu:null,
-  tab:'home',src:null,bans:[],assets:null,pq:'',pm:'',fixes:{},grants:{},roles:{owner:null,admins:[]},hidden:[],aq:'',myT:[],allT:{},online:navigator.onLine,q:'',muscle:'',aiQ:'',aiBusy:false,aiErr:'',fq:'',sheet:null,note:'',pick:false,added:0,formErr:''};
+  tab:'home',src:null,bans:[],assets:null,pq:'',pm:'',fixes:{},grants:{},roles:{owner:null,admins:[]},hidden:[],aq:'',myT:[],allT:{},banReqs:[],online:navigator.onLine,q:'',muscle:'',aiQ:'',aiBusy:false,aiErr:'',fq:'',sheet:null,note:'',pick:false,added:0,formErr:''};
 
 /* ---------- icons ---------- */
 const I={
@@ -1213,6 +1213,15 @@ const TABS=['home','train','explore','friends'];
 function adminOk(){if(window.FB_MODE)return !!(S.owner&&S.cloud);if(!(S.owner&&S.cloud))return false;try{const v=JSON.parse(sessionStorage.getItem('ll_admin')||'null');return v&&v.me===S.me&&v.until>Date.now()}catch(e){return false}}
 const isAdmin=()=>adminOk()||(S.cloud&&!S.owner&&(S.roles.admins||[]).includes(S.me)&&!S.bans.includes(S.me));
 const canAdmin=()=>S.owner||(S.cloud&&(S.roles.admins||[]).includes(S.me));
+/* only the owner (signed in to admin tools) may change an admin's or the owner's streak or trophies */
+const isStaff=id=>isOwnerId(id)||(S.roles.admins||[]).includes(id);
+const canTouch=id=>adminOk()||!isStaff(id);
+const pendingBans=()=>S.owner?S.banReqs.filter(r=>!S.bans.includes(r.uid)).length:0;
+const myBanReq=id=>S.banReqs.find(r=>r.uid===id);
+let banSub=0;
+function subBanReqs(all){if(banSub>=(all?2:1)||!S.db)return;banSub=all?2:1;
+  const c=S.db.collection('banreqs'),q=all?c:c.where('by','==',S.me);
+  q.onSnapshot(snap=>{S.banReqs=snap.docs.map(d=>({...d.data(),uid:d.id})).filter(r=>typeof r.reason==='string').sort((a,b)=>(a.at||0)-(b.at||0));if(ready)softRender()},()=>{banSub=0})}
 const CROWN='<svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M3 18 2 7l6 4 4-7 4 7 6-4-1 11z" fill="currentColor"/></svg>';
 const BADGES={bro:'Gym Bro',girl:'Gym Girl'};
 const BCOL={grn:['#1f9a52','Green'],pink:['#ff4fa3','Pink'],blue:['#2366e0','Blue'],red:['#e2382b','Red'],orange:['#f26b1d','Orange'],yel:['#f2c200','Yellow'],teal:['#0f9b95','Teal'],black:['#2a2b30','Black']};
@@ -1308,8 +1317,8 @@ function startCloud(){
   },fail);
   S.db.doc('admin/streaks').onSnapshot(snap=>{const m=snap.exists?snap.data().map||{}:{};S.fixes=JSON.parse(JSON.stringify(m));if(entered){syncStreak();softRender()}},()=>{});
   S.db.doc('tickets/'+S.me).onSnapshot(snap=>{if(dirty.has('t'+S.me))return;S.myT=snap.exists&&Array.isArray(snap.data().list)?JSON.parse(JSON.stringify(snap.data().list)):[];if(entered)softRender()},()=>{});
-  S.user.isOwner().then(o=>{if(!o)return;S.owner=true;subAllTickets();ensureOwnerRole()});
-  S.db.doc('admin/roles').onSnapshot(snap=>{const v=snap.exists?snap.data():{};S.roles={owner:typeof v.owner==='string'?v.owner:null,admins:Array.isArray(v.admins)?v.admins.filter(x=>typeof x==='string'):[]};if(!snap.metadata.fromCache){rolesLoaded=true;ensureOwnerRole()}if(S.roles.admins.includes(S.me))subAllTickets();if(ready)softRender()},()=>{});
+  S.user.isOwner().then(o=>{if(!o)return;S.owner=true;subAllTickets();subBanReqs(true);ensureOwnerRole()});
+  S.db.doc('admin/roles').onSnapshot(snap=>{const v=snap.exists?snap.data():{};S.roles={owner:typeof v.owner==='string'?v.owner:null,admins:Array.isArray(v.admins)?v.admins.filter(x=>typeof x==='string'):[]};if(!snap.metadata.fromCache){rolesLoaded=true;ensureOwnerRole()}if(S.roles.admins.includes(S.me)){subAllTickets();subBanReqs(false)}if(ready)softRender()},()=>{});
   S.db.doc('admin/hidden').onSnapshot(snap=>{S.hidden=snap.exists&&Array.isArray(snap.data().keys)?[...snap.data().keys]:[];if(ready)softRender()},()=>{});
   S.db.doc('admin/trophies').onSnapshot(snap=>{S.grants=snap.exists?JSON.parse(JSON.stringify(snap.data().map||{})):{};if(ready)softRender()},()=>{});
   S.db.doc('admin/bans').onSnapshot(snap=>{S.bans=snap.exists?[...(snap.data().ids||[])].filter(x=>typeof x==='string'):[];if(entered)softRender()},()=>{});
@@ -1540,7 +1549,7 @@ function admListHtml(){
   const list=Object.entries(S.profiles).filter(([id,p])=>id!==S.me&&!S.bans.includes(id)&&(!q||p.uname?.includes(q))).slice(0,q?30:60);
   if(!list.length)return `<p class="mute">${q?'No account with that username.':'Nobody else has made an account yet.'}</p>`;
   return list.map(([id,p])=>{const adm=(S.roles.admins||[]).includes(id);return `<div class="pickrow">${avatar(p,44)}<span class="nm" style="min-height:0"><b>@${esc(p.username)}</b>${roleTag(id,1)}${p.test?'<span class="st" style="margin-left:6px">Test</span>':''}<small>${p.stats?.count||0} workouts, joined ${new Date(p.created||Date.now()).toLocaleDateString()}</small></span></div>
-  <div class="row" style="margin:-4px 0 12px 54px"><button data-a="streak" data-id="${esc(id)}">Streak${S.fixes[id]?' (set)':''}</button><button data-a="grant" data-id="${esc(id)}">Trophies</button>${own?`<button class="${adm?'':'btn-blue'}" data-a="${adm?'rmadmin':'mkadmin'}" data-id="${esc(id)}">${adm?'Remove admin':'Make admin'}</button><button data-a="admdel" data-id="${esc(id)}">Delete</button><button class="btn-red" data-a="admban" data-id="${esc(id)}">Ban</button>`:''}</div>`}).join('');
+  <div class="row" style="margin:-4px 0 12px 54px">${canTouch(id)?`<button data-a="streak" data-id="${esc(id)}">Streak${S.fixes[id]?' (set)':''}</button><button data-a="grant" data-id="${esc(id)}">Trophies</button>`:'<span class="mute" style="align-self:center">Only the owner can change an admin</span>'}${!own&&!isStaff(id)?(myBanReq(id)?'<span class="st">Ban requested</span>':`<button class="btn-red" data-a="reqban" data-id="${esc(id)}">Request ban</button>`):''}${own?`<button class="${adm?'':'btn-blue'}" data-a="${adm?'rmadmin':'mkadmin'}" data-id="${esc(id)}">${adm?'Remove admin':'Make admin'}</button><button data-a="admdel" data-id="${esc(id)}">Delete</button><button class="btn-red" data-a="admban" data-id="${esc(id)}">Ban</button>`:''}</div>`}).join('');
 }
 function startDay(){let t=S.profile?.created||Date.now();for(const w of S.workouts)t=Math.min(t,w.date);for(const k of restDays())t=Math.min(t,keyTime(k));const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()}
 function dayState(d,days,rest,start){const k=dayKey(d),now=new Date(),today=k===dayKey(now);if(days.has(k))return 'w';if(rest.has(k))return 'r';if(!today&&d>now)return 'f';if(today)return 't';if(d.getTime()<start)return 'pre';return 'm'}
@@ -1686,7 +1695,7 @@ function homeView(){
   const restToday=restDays().includes(dayKey(Date.now()));
   const msg=today?'You trained today. Come back tomorrow to keep it going.':restToday?'Rest day logged. Your streak is safe today.':s.streak?'Train or log a rest day today to keep your streak alive.':'Finish a workout today to start a streak.';
   let h=`<section class="hero pad"><div class="in">
-    <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><p style="margin:0;font-weight:700">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'})}</p><button class="gear" data-a="settings" aria-label="Settings${unreadMine()||(isAdmin()&&awaitingAdmin())?', new support messages':''}">${ico('gear')}${unreadMine()||(canAdmin()&&awaitingAdmin())?'<span class="dot"></span>':''}</button></div>
+    <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><p style="margin:0;font-weight:700">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'})}</p><button class="gear" data-a="settings" aria-label="Settings${unreadMine()||((isAdmin()&&awaitingAdmin())||pendingBans())?', new admin items':''}">${ico('gear')}${unreadMine()||(canAdmin()&&awaitingAdmin())||pendingBans()?'<span class="dot"></span>':''}</button></div>
     <div class="ph-head" style="margin-top:14px">${avatar(p,80)}<div class="grow"><h1 style="font-size:clamp(28px,7.5vw,42px);overflow-wrap:anywhere">@${esc(p.username)}</h1>${roleTag(S.me)||(S.owner&&S.cloud?ownerTag():'')}${S.cloud?`<button class="ghost" style="display:block;padding:0;min-height:0;margin-top:6px;color:inherit;font-weight:400" data-a="tabfriends"><b>${friendIds().length}</b> <span class="mute">friend${friendIds().length===1?'':'s'}</span></button>`:''}${p.bio?`<p class="mute" style="margin:6px 0 0">${esc(p.bio)}</p>`:''}
     ${S.settings.bodyWeight?.v||S.settings.gender?`<div class="priv" title="Only you can see this"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2.4" fill="none"/></svg>${esc([S.settings.bodyWeight?.v?S.settings.bodyWeight.v+' '+S.settings.bodyWeight.u:'',S.settings.gender&&S.settings.gender!=='Prefer not to say'?S.settings.gender:''].filter(Boolean).join(', '))}<span>(only you can see this)</span></div>`:''}</div></div>
     <button class="streak" data-a="cal" aria-label="${s.streak} day streak. Open your streak calendar">${flame(s.streak,58)}<div class="grow"><div><b class="big ${tierOf(s.streak)}">${s.streak}</b> <span>day streak</span> <span class="xpm ${tierOf(s.streak)}">${xpMult(s.streak)}× XP</span></div><p class="mute" style="margin:2px 0 0">${msg} Tap for your calendar.</p></div></button>
@@ -1832,9 +1841,10 @@ function sheetHtml(){
     <button type="button" class="btn-wide ghost" style="margin-top:6px" data-a="sset" data-p="account">Cancel</button></form>`;
   }else if(sh.k==='admin'){
     const own=adminOk(),list=Object.entries(S.profiles).filter(([id])=>id!==S.me&&!S.bans.includes(id));
-    b=`<h2>Admin tools ${roleTag(S.me,1)}</h2><p class="mute">${own?'Only you and the admins you pick can see this. Admins can answer tickets, fix streaks, unlock trophies and hide posts. Only you can make admins, delete or ban. Private workout history stays private, even from you.':'You’re an admin. You can answer tickets, fix streaks, unlock trophies and hide posts. Only the owner can delete or ban accounts.'}</p>
-    <div class="row" style="margin-top:12px"><button class="btn-blue grow" data-a="atickets">Support tickets${awaitingAdmin()?` (${awaitingAdmin()} waiting)`:''}</button><button class="grow" data-a="streak" data-id="${esc(S.me)}">Set my streak</button></div>
-    <button class="btn-wide" style="margin-top:8px" data-a="grant" data-id="${esc(S.me)}">Unlock my trophies</button>
+    b=`<h2>Admin tools ${roleTag(S.me,1)}</h2><p class="mute">${own?'Only you and the admins you pick can see this. Admins can answer tickets, fix streaks, unlock trophies and hide posts for regular accounts. Only you can change an admin’s streak or trophies, make admins, delete or ban. Admins can ask you to ban someone and you approve or decline. Private workout history stays private, even from you.':'You’re an admin. You can answer tickets, fix streaks, unlock trophies and hide posts. To ban someone, send the owner a request with a reason. Only the owner can change an admin’s streak or trophies.'}</p>
+    <div class="row" style="margin-top:12px"><button class="btn-blue grow" data-a="atickets">Support tickets${awaitingAdmin()?` (${awaitingAdmin()} waiting)`:''}</button>${own?`<button class="grow" data-a="streak" data-id="${esc(S.me)}">Set my streak</button>`:''}</div>
+    ${own?`<button class="btn-wide" style="margin-top:8px" data-a="grant" data-id="${esc(S.me)}">Unlock my trophies</button>`:''}
+    ${own&&pendingBans()?`<h3 style="margin:16px 0 8px">Ban requests (${pendingBans()})</h3>`+S.banReqs.filter(r=>!S.bans.includes(r.uid)).map(r=>`<div class="card" style="margin:0 0 8px"><b>@${esc(S.profiles[r.uid]?.username||r.uname||'account')}</b> <span class="mute">asked by @${esc(r.byName||'admin')}</span><p style="margin:6px 0 10px">“${esc(r.reason)}”</p><div class="row"><button class="btn-red grow" data-a="banok" data-id="${esc(r.uid)}">Approve ban</button><button class="grow" data-a="bandeny" data-id="${esc(r.uid)}">Decline</button></div></div>`).join(''):''}
     <h3 style="margin:16px 0 8px">Accounts (${list.length})</h3>
     <input id="admQ" type="search" placeholder="Search accounts by username" value="${esc(S.aq)}" aria-label="Search accounts" autocapitalize="off" autocomplete="off" style="margin-bottom:10px">
     <div id="admList">${admListHtml()}</div>
@@ -1850,6 +1860,13 @@ function sheetHtml(){
     <button class="btn-red btn-wide" type="submit" ${lock.until>Date.now()?'disabled':''}>Sign in as admin</button></form>`;
   }else if(sh.k==='apw'){
     b=`<form id="apwForm"><h2>Change admin password</h2><label for="np1">New password</label><input id="np1" type="password" autocomplete="new-password"><label for="np2">Type it again</label><input id="np2" type="password" autocomplete="new-password"><p class="mute">At least 10 characters. Don’t use one you use anywhere else.</p><div class="err" style="color:var(--red)" role="alert">${esc(S.formErr)}</div><button class="btn-red btn-wide" type="submit">Save password</button></form>`;
+  }else if(sh.k==='banreq'){
+    const p=S.profiles[sh.id];
+    b=`<form id="banreqForm"><h2>Ask to ban @${esc(p?.username||'')}</h2><p class="mute">This goes to the owner, who approves or declines it. Nothing happens to the account until then. Say what they did.</p>
+    <label for="brWhy">Reason</label><textarea id="brWhy" maxlength="300" rows="4" placeholder="What happened?"></textarea>
+    <div class="err" style="color:var(--red)" role="alert">${esc(S.formErr)}</div>
+    <button class="btn-red btn-wide" type="submit">Send request</button>
+    <button type="button" class="btn-wide" style="margin-top:6px" data-a="admin">Cancel</button></form>`;
   }else if(sh.k==='streak'){
     const self=sh.id===S.me,p=self?S.profile:S.profiles[sh.id],cur=self?stats().streak:(p?.stats?.streak||0),fx=S.fixes[sh.id];
     b=`<form id="streakForm"><h2>Set @${esc(p?.username||'')}’s streak</h2><p class="mute">Use this if someone lost their streak by mistake. It sets their streak as of today, and it keeps counting up from there as they train. Their current streak is ${cur}.</p>
@@ -2224,7 +2241,7 @@ function settingsHtml(pg){
       <p class="mute" style="margin:0">iPhone: open this site in Safari, tap Share, then Add to Home Screen. Android: in Chrome, tap the menu, then Install app. On a computer, use the install icon in the address bar. If your signal drops at the gym, keep logging. It syncs when you’re back online.</p>
       <p class="mute" style="margin:8px 0 0">Signed in as ${esc(S.viewer?.email||'')}</p></div>
     <label>Help</label><button class="btn-wide" style="margin-bottom:8px" data-a="tutopen">Replay the tutorial</button><button class="btn-wide" data-a="support">Help and support${unreadMine()?` <span class="st new">${unreadMine()} new</span>`:''}</button>
-    ${canAdmin()&&S.cloud?`<label>Admin</label><button class="btn-wide" data-a="admin">${S.owner&&!adminOk()?'Admin sign-in':'Admin tools'}${awaitingAdmin()?` <span class="st new">${awaitingAdmin()} waiting</span>`:''}</button>`:''}
+    ${canAdmin()&&S.cloud?`<label>Admin</label><button class="btn-wide" data-a="admin">${S.owner&&!adminOk()?'Admin sign-in':'Admin tools'}${awaitingAdmin()+pendingBans()?` <span class="st new">${awaitingAdmin()+pendingBans()} waiting</span>`:''}</button>`:''}
     <label>Legal</label><div class="row" style="flex-wrap:nowrap"><button class="grow" data-a="legal" data-d="terms">Terms of Use</button><button class="grow" data-a="legal" data-d="privacy">Privacy Policy</button></div>
     <button class="btn-wide ghost danger" style="margin-top:18px" data-a="logout">Log out</button>`}
 
@@ -2381,12 +2398,12 @@ document.addEventListener('click',async ev=>{
   case 'blockedlist':S.sheet={k:'blocked'};render();break;
   case 'adminlock':try{sessionStorage.removeItem('ll_admin')}catch(e){}S.sheet=null;render();toast('Admin tools locked');break;
   case 'adminpw':if(!adminOk())break;S.formErr='';S.sheet={k:'apw'};render();break;
-  case 'streak':if(!isAdmin())break;S.sheet={k:'streak',id};render();break;
-  case 'streakclear':{if(!isAdmin())break;const m={...S.fixes};delete m[id];S.fixes=m;queue('fixes',()=>S.db.doc('admin/streaks').set({map:m}));S.sheet={k:'admin'};render();toast('Streak change removed');break}
+  case 'streak':if(!isAdmin())break;if(!canTouch(id)){toast('Only the owner can change an admin’s streak.');break}S.sheet={k:'streak',id};render();break;
+  case 'streakclear':{if(!isAdmin()||!canTouch(id))break;const m={...S.fixes};delete m[id];S.fixes=m;queue('fixes',()=>S.db.doc('admin/streaks').set({map:m}));S.sheet={k:'admin'};render();toast('Streak change removed');break}
   case 'deskinstall':case 'deskopen':{const d=await window.claude?.use?.('desktop').catch(()=>null);if(!d?.install){toast('Install isn’t available here.');break}
     const r=await (a==='deskopen'?d.install.open():d.install.request()).catch(()=>'failed');if(r==='failed'||r==='unavailable')toast('Couldn’t install. Try again from the Claude desktop app.');S.desk=await d.install.state().catch(()=>S.desk);render();break}
-  case 'grant':if(!isAdmin())break;S.sheet={k:'grant',id};render();break;
-  case 'granttog':case 'grantall':case 'grantnone':{if(!isAdmin())break;const cur=new Set(S.grants[id]||[]);
+  case 'grant':if(!isAdmin())break;if(!canTouch(id)){toast('Only the owner can change an admin’s trophies.');break}S.sheet={k:'grant',id};render();break;
+  case 'granttog':case 'grantall':case 'grantnone':{if(!isAdmin()||!canTouch(id))break;const cur=new Set(S.grants[id]||[]);
     if(a==='grantall')TR.forEach(t=>cur.add(t.id));else if(a==='grantnone')cur.clear();else{const t=b.dataset.t;cur.has(t)?cur.delete(t):cur.add(t)}
     const m={...S.grants,[id]:[...cur]};if(!cur.size)delete m[id];S.grants=m;queue('grants',()=>S.db.doc('admin/trophies').set({map:m}));
     if(a!=='granttog')toast(a==='grantall'?'All trophies unlocked':'Admin unlocks removed');S.keepScroll=true;render();break}
@@ -2397,6 +2414,12 @@ document.addEventListener('click',async ev=>{
   case 'tstatus':{const sh=S.sheet;if(sh.asAdmin&&!isAdmin())break;const list=ticketsOf(sh.u),t=list.find(x=>x.id===sh.id);if(!t)break;t.status=t.status==='open'?'closed':'open';putTickets(sh.u,list);S.keepScroll=true;render();break}
   case 'admdel':{if(!adminOk())break;const p=S.profiles[id];confirmBox(`Delete @${p?.username}’s profile?`,'Their profile, photo, posts and trophies are removed from the app. They can make a new account unless you ban them.','Delete',()=>adminDelete(id,false),{k:'admin'});break}
   case 'admban':{if(!adminOk())break;const p=S.profiles[id];confirmBox(`Ban @${p?.username||'this account'}?`,'Deletes their profile and stops this account from making a new one here.','Ban',()=>adminDelete(id,true),{k:'admin'});break}
+  case 'reqban':{if(!isAdmin()||adminOk())break;const p=S.profiles[id];if(!p)break;if(isStaff(id)){toast('Only the owner can ban an admin.');break}if(myBanReq(id)){toast('You already sent a request for this account.');break}S.formErr='';S.sheet={k:'banreq',id};render();break}
+  case 'banok':case 'bandeny':{if(!adminOk())break;const r=S.banReqs.find(x=>x.uid===id);if(!r)break;
+    const done=()=>{S.banReqs=S.banReqs.filter(x=>x.uid!==id);S.keepScroll=true;render()};
+    if(a==='banok'){const p=S.profiles[id];confirmBox(`Ban @${p?.username||r.uname||'this account'}?`,`Requested by @${r.byName||'an admin'}: “${r.reason}”. This deletes their profile and stops this account from making a new one.`,'Approve ban',()=>{adminDelete(id,true);S.db.doc('banreqs/'+id).delete().catch(()=>{});S.banReqs=S.banReqs.filter(x=>x.uid!==id)},{k:'admin'})}
+    else{S.db.doc('banreqs/'+id).delete().then(()=>{toast('Request declined')}).catch(()=>toast('Couldn’t decline. Try again.'));done()}
+    break}
   case 'unban':{if(!adminOk())break;const ids=S.bans.filter(x=>x!==id);S.bans=ids;queue('bans',()=>S.db.doc('admin/bans').set({ids}));toast('Unbanned');S.keepScroll=true;render();break}
   case 'admpost':{if(!isAdmin())break;const p=S.profiles[id],wid=b.dataset.w;if(!p)break;confirmBox('Hide this post?',`It’s hidden from the feed for everyone, including @${p.username}’s friends.`,'Hide',()=>{const k=id+':'+wid,h=[...new Set([...S.hidden,k])].slice(-500);S.hidden=h;queue('hidden',()=>S.db.doc('admin/hidden').set({keys:h}))});break}
   case 'rmphoto':{const old=S.profile.photo;saveProfile({photo:null,photoLocal:null,photoData:null});if(old&&S.assets)S.assets.delete(old).catch(()=>{});S.keepScroll=true;render();break}
@@ -2590,8 +2613,18 @@ document.addEventListener('submit',async ev=>{
     queue('secret',()=>S.db.doc('admin/secret').set({user,salt:b64(salt),hash:b64(hash),iter}));
     S.formErr='';S.sheet={k:'admin'};render();toast('Admin password changed');return;
   }
+  if(f.id==='banreqForm'){
+    if(!isAdmin()||adminOk())return;
+    const id=S.sheet.id,p=S.profiles[id],reason=$('#brWhy').value.trim().slice(0,300);
+    if(!p||isStaff(id))return;
+    if(reason.length<5){S.formErr='Give a reason (at least 5 characters).';return render()}
+    const doc={by:S.me,byName:S.profile?.username||'admin',uname:p.username||'',reason,at:Date.now()};
+    S.formErr='';S.sheet={k:'admin'};render();
+    S.db.doc('banreqs/'+id).set(doc).then(()=>toast('Sent. The owner will approve or decline.')).catch(()=>toast('Couldn’t send. A request may already be pending.'));
+    return;
+  }
   if(f.id==='streakForm'){
-    if(!isAdmin())return;
+    if(!isAdmin()||!canTouch(S.sheet.id))return;
     const id=S.sheet.id,n=Math.max(0,Math.min(3650,Math.round(+$('#stN').value||0)));
     const m={...S.fixes,[id]:{n,day:dayKey(Date.now()),at:Date.now()}};S.fixes=m;
     queue('fixes',()=>S.db.doc('admin/streaks').set({map:m}));
@@ -2636,4 +2669,4 @@ window.__startApp=boot;
 }
 </script>
 <script src="js/firebase-app-compat.js"></script><script src="js/firebase-auth-compat.js"></script><script src="js/firebase-firestore-compat.js"></script><script src="js/fbshim.js"></script>
-<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script></body></html>
+<script>if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let rl=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=1;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{}))}</script></body></html>
