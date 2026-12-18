@@ -1368,7 +1368,7 @@ function gateView(){
   const who=S.viewer?.name;
   let body;
   if(S.cloud&&S.bans.includes(S.me)){
-    body=`<div class="card" style="text-align:center"><h2>This account was removed</h2><p class="mute">The app’s admin removed your account, so you can’t make a new one here. ${S.bansDoc.until[S.me]?`This ban ends on ${new Date(S.bansDoc.until[S.me]).toLocaleDateString()}. Open the app again then.`:'If you think that’s a mistake, ask them.'}</p><button class="btn-wide" style="margin-top:12px" data-a="logout">Log out</button></div>`;
+    body=`<div class="card" style="text-align:center"><h2>This account is locked</h2><p class="mute">The app’s admin locked your account. ${S.bansDoc.until[S.me]?`This ban ends on ${new Date(S.bansDoc.until[S.me]).toLocaleDateString()}. Open the app again then and everything will be back.`:'If you think that’s a mistake, ask them.'}</p><button class="btn-wide" style="margin-top:12px" data-a="logout">Log out</button></div>`;
   }else if(!reg){
     body=`<div class="card" style="text-align:center">
       <div style="display:flex;justify-content:center">${avatar(p,96)}</div>
@@ -1881,9 +1881,11 @@ function sheetHtml(){
     b=`<form id="apwForm"><h2>Change admin password</h2><label for="np1">New password</label><input id="np1" type="password" autocomplete="new-password"><label for="np2">Type it again</label><input id="np2" type="password" autocomplete="new-password"><p class="mute">At least 10 characters. Don’t use one you use anywhere else.</p><div class="err" style="color:var(--red)" role="alert">${esc(S.formErr)}</div><button class="btn-red btn-wide" type="submit">Save password</button></form>`;
   }else if(sh.k==='bandur'){
     const p=S.profiles[sh.id];
-    b=`<h2>Ban @${esc(p?.username||sh.req?.uname||'this account')}</h2>${sh.req?`<p class="mute">@${esc(sh.req.byName||'An admin')} asked: “${esc(sh.req.reason)}”</p>`:''}<p class="mute">Their profile is deleted and they can’t make a new one until the ban ends. How long?</p>
-    <div class="row" style="margin:12px 0">${[[1,'1 day'],[7,'7 days'],[30,'30 days'],[0,'Permanent']].map(([d,l])=>`<button class="${d?'':'btn-red '}grow" data-a="bandur" data-d="${d}">${l}</button>`).join('')}</div>
-    <button class="btn-wide" data-a="admin">Cancel</button>`;
+    b=`<h2>Ban @${esc(p?.username||sh.req?.uname||'this account')}</h2>${sh.req?`<p class="mute">@${esc(sh.req.byName||'An admin')} asked: “${esc(sh.req.reason)}”</p>`:''}<p class="mute">They’re locked out and hidden from everyone. Their profile and data are kept, so unbanning (or the ban ending) restores everything. How long?</p>
+    <div class="row" style="margin:12px 0">${[[1,'1 day'],[7,'7 days'],[30,'30 days'],[90,'90 days'],[0,'Permanent']].map(([d,l])=>`<button class="${d?'':'btn-red '}grow" data-a="bandur" data-d="${d}">${l}</button>`).join('')}</div>
+    <form id="bandurForm"><label for="bdDays">Or pick your own number of days</label><div class="row" style="flex-wrap:nowrap"><input id="bdDays" type="number" inputmode="numeric" min="1" max="3650" step="1" placeholder="e.g. 14" style="flex:1"><button class="btn-red" type="submit">Ban</button></div>
+    <div class="err" style="color:var(--red)" role="alert">${esc(S.formErr)}</div></form>
+    <button class="btn-wide" style="margin-top:6px" data-a="admin">Cancel</button>`;
   }else if(sh.k==='banreq'){
     const p=S.profiles[sh.id];
     b=`<form id="banreqForm"><h2>Ask to ban @${esc(p?.username||'')}</h2><p class="mute">This goes to the owner, who approves or declines it. Nothing happens to the account until then. Say what they did.</p>
@@ -2327,10 +2329,14 @@ function openEx(x){S.sheet={k:'ex',x,back:S.sheet?.k==='pick'};S.keepScroll=true
 function validName(n){return /^[a-zA-Z0-9_]{3,20}$/.test(n)}
 function taken(n){const u=n.toLowerCase();return Object.entries(S.profiles).some(([id,p])=>id!==S.me&&p.uname===u)}
 function confirmBox(title,text,yes,fn,back){S.sheet={k:'confirm',title,text,yes,fn,back};render()}
+function banNow(days){
+  const sh=S.sheet;if(!adminOk()||sh?.k!=='bandur')return;const tid=sh.id;
+  adminDelete(tid,true,days,sh.req?.reason||'');if(sh.req){S.db.doc('banreqs/'+tid).delete().catch(()=>{});S.banReqs=S.banReqs.filter(x=>x.uid!==tid)}
+  S.formErr='';S.sheet={k:'admin'};S.atab='ban';render();toast(days?`Banned for ${days} day${days>1?'s':''}`:'Banned permanently')}
 function adminDelete(id,ban,days,why){
   const p=S.profiles[id];
-  queue('adm'+id,()=>S.db.doc('profiles/'+id).delete());
-  if(okId(p?.photo)&&S.assets)S.assets.delete(p.photo).catch(()=>{});
+  if(!ban){queue('adm'+id,()=>S.db.doc('profiles/'+id).delete());
+    if(okId(p?.photo)&&S.assets)S.assets.delete(p.photo).catch(()=>{})}
   if(ban){const d={ids:[...S.bansDoc.ids,id],until:{...S.bansDoc.until},info:{...S.bansDoc.info}};
     if(days>0)d.until[id]=Date.now()+days*864e5;else delete d.until[id];
     d.info[id]={n:p?.username||d.info[id]?.n||'',at:Date.now(),d:days>0?days:0,why:String(why||'').slice(0,300)};putBans(d)}
@@ -2447,11 +2453,9 @@ document.addEventListener('click',async ev=>{
     if(a==='banok'){S.sheet={k:'bandur',id,req:r};render()}
     if(a==='bandeny'){S.db.doc('banreqs/'+id).delete().then(()=>{toast('Request declined')}).catch(()=>toast('Couldn’t decline. Try again.'));done()}
     break}
-  case 'bandur':{if(!adminOk()||S.sheet?.k!=='bandur')break;const sh=S.sheet,tid=sh.id,days=+b.dataset.d||0;
-    adminDelete(tid,true,days,sh.req?.reason||'');if(sh.req){S.db.doc('banreqs/'+tid).delete().catch(()=>{});S.banReqs=S.banReqs.filter(x=>x.uid!==tid)}
-    S.sheet={k:'admin'};S.atab='acc';render();toast(days?`Banned for ${days} day${days>1?'s':''}`:'Banned permanently');break}
+  case 'bandur':{if(!adminOk()||S.sheet?.k!=='bandur')break;banNow(+b.dataset.d||0);break}
   case 'atab':S.atab=b.dataset.t==='ban'?'ban':'acc';S.keepScroll=true;render();break;
-  case 'unban':{if(!adminOk())break;const d={ids:S.bansDoc.ids.filter(x=>x!==id),until:{...S.bansDoc.until},info:{...S.bansDoc.info}};delete d.until[id];delete d.info[id];putBans(d);toast('Unbanned');S.keepScroll=true;render();break}
+  case 'unban':{if(!adminOk())break;const d={ids:S.bansDoc.ids.filter(x=>x!==id),until:{...S.bansDoc.until},info:{...S.bansDoc.info}};delete d.until[id];delete d.info[id];putBans(d);toast('Unbanned. Their account is back with all their data.');S.keepScroll=true;render();break}
   case 'admpost':{if(!isAdmin())break;const p=S.profiles[id],wid=b.dataset.w;if(!p)break;confirmBox('Hide this post?',`It’s hidden from the feed for everyone, including @${p.username}’s friends.`,'Hide',()=>{const k=id+':'+wid,h=[...new Set([...S.hidden,k])].slice(-500);S.hidden=h;queue('hidden',()=>S.db.doc('admin/hidden').set({keys:h}))});break}
   case 'rmphoto':{const old=S.profile.photo;saveProfile({photo:null,photoLocal:null,photoData:null});if(old&&S.assets)S.assets.delete(old).catch(()=>{});S.keepScroll=true;render();break}
   case 'tick':{const s=c.ex[i].sets[j];
@@ -2538,7 +2542,7 @@ document.addEventListener('click',async ev=>{
   case 'bump':{const k=b.dataset.k,m={...(S.profile.bumps||{})};if(m[k])delete m[k];else m[k]=Date.now();
     const keys=Object.keys(m);if(keys.length>300)keys.sort((x,y)=>m[x]-m[y]).slice(0,keys.length-300).forEach(x=>delete m[x]);
     saveProfile({bumps:m});S.keepScroll=true;render();break}
-  case 'viewp':if(blockedMe(id)&&!isAdmin()){toast('This account isn’t available.');break}S.sheet={k:'user',id};render();break;
+  case 'viewp':if((blockedMe(id)||S.bans.includes(id))&&!isAdmin()){toast('This account isn’t available.');break}S.sheet={k:'user',id};render();break;
   case 'tsort':S.tsort=b.dataset.k;S.keepScroll=true;render();break;
   case 'pickmode':S.pick=!S.pick;S.keepScroll=true;render();break;
   case 'pin':{let p=[...(S.profile.pinned||[])];if(p.includes(id))p=p.filter(x=>x!==id);else{if(p.length>=3){toast('You can pin 3. Unpin one first.');return}p.push(id)}saveProfile({pinned:p});S.keepScroll=true;render();break}
@@ -2644,6 +2648,11 @@ document.addEventListener('submit',async ev=>{
     let user='admin';try{const d=await S.db.doc('admin/secret').get();if(d.exists)user=d.data().user||user}catch(e){}
     queue('secret',()=>S.db.doc('admin/secret').set({user,salt:b64(salt),hash:b64(hash),iter}));
     S.formErr='';S.sheet={k:'admin'};render();toast('Admin password changed');return;
+  }
+  if(f.id==='bandurForm'){
+    const n=Math.round(+$('#bdDays').value);
+    if(!(n>=1&&n<=3650)){S.formErr='Enter a number of days from 1 to 3650.';return render()}
+    banNow(n);return;
   }
   if(f.id==='banreqForm'){
     if(!isAdmin()||adminOk())return;
