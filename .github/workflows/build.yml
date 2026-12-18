@@ -77,8 +77,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Wrap with Capacitor & Build Unsigned IPA
+      - name: Show Xcode
         run: |
+          xcodebuild -version
+          sw_vers
+      - name: Wrap with Capacitor
+        run: |
+          set -e
           mkdir -p www
           rsync -a --exclude='www' --exclude='.git' --exclude='.github' --exclude='firestore.rules' --exclude='README.txt' ./ www/
           npm init -y
@@ -93,24 +98,32 @@ jobs:
             }
           }
           EOF
-          # cap add runs pod install itself and can trip on the iOS version; we fix it right after
-          npx cap add ios || true
-          sed -i '' "s/platform :ios, '.*'/platform :ios, '15.0'/" ios/App/Podfile
-          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' ios/App/App.xcodeproj/project.pbxproj
-          (cd ios/App && pod install)
-          npx cap copy ios
-          # CocoaPods projects must be built from the .xcworkspace, not the .xcodeproj
+          npx cap add ios
+          npx cap sync ios
+      - name: Build unsigned IPA
+        run: |
+          set -o pipefail
           xcodebuild -workspace ios/App/App.xcworkspace \
             -scheme App \
             -configuration Release \
-            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee xcodebuild.log
           mkdir -p Payload
           cp -r build/Build/Products/Release-iphoneos/App.app Payload/
           zip -r app-unsigned.ipa Payload
+      - name: Show errors
+        if: failure()
+        run: grep -E "error:|\*\* BUILD FAILED|fatal" xcodebuild.log | head -40 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-build-log
+          path: xcodebuild.log
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: ios-ipa
