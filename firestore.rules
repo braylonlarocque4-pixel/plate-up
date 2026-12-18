@@ -73,7 +73,7 @@ service cloud.firestore {
         && request.resource.data.reason.size() >= 5
         && request.resource.data.reason.size() <= 300
         && request.resource.data.level is int
-        && request.resource.data.level >= 1 && request.resource.data.level <= 100
+        && request.resource.data.level >= 1 && request.resource.data.level <= 1000
         && !(target in get(rolesDoc()).data.admins);
       allow read: if isOwner() || (signedIn() && resource.data.by == request.auth.uid);
       allow update, delete: if isOwner();

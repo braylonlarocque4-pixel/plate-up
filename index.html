@@ -97,6 +97,19 @@ label{display:block;font-weight:700;margin:12px 0 6px}
 .lvl{display:flex;align-items:center;gap:10px}
 .xp{height:8px;background:var(--rub2);border-radius:9px;overflow:hidden;width:100%}
 .card .xp{background:var(--soft)}
+.lv{display:inline-block}
+.lv1{color:#ffd24a;text-shadow:0 0 8px rgba(255,210,74,.75),0 0 18px rgba(255,210,74,.35)}
+.lv2,.lv3,.lvM{background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;font-weight:800}
+.lv2{background-image:linear-gradient(90deg,#ff5a36,#ffd24a,#ff5a36);animation:lvsh 3.2s linear infinite;filter:drop-shadow(0 0 5px rgba(255,110,50,.75))}
+.lv3{background-image:linear-gradient(90deg,#5fd4ff,#b46bff,#ff5fa8,#5fd4ff);animation:lvsh 2.4s linear infinite,lvpl 2s ease-in-out infinite;filter:drop-shadow(0 0 9px rgba(180,107,255,.95))}
+.lvM{background-image:linear-gradient(90deg,#ffb800,#fff3b0,#ffb800,#ff7a00,#ffb800);animation:lvsh 1.8s linear infinite,lvpl 1.6s ease-in-out infinite;letter-spacing:.06em;filter:drop-shadow(0 0 12px rgba(255,190,40,1)) drop-shadow(0 0 24px rgba(255,120,0,.6))}
+@keyframes lvsh{to{background-position:250% 0}}@keyframes lvpl{50%{filter:drop-shadow(0 0 16px rgba(255,255,255,.9))}}
+.xp.lv1 i{background:#ffd24a;box-shadow:0 0 8px rgba(255,210,74,.8)}
+.xp.lv2 i{background:linear-gradient(90deg,#ff5a36,#ffd24a);box-shadow:0 0 10px rgba(255,110,50,.8)}
+.xp.lv3 i{background:linear-gradient(90deg,#5fd4ff,#b46bff,#ff5fa8);box-shadow:0 0 12px rgba(180,107,255,.9)}
+.xp.lvM i{background:linear-gradient(90deg,#ffb800,#fff3b0,#ffb800);background-size:200% 100%;animation:lvsh 1.8s linear infinite;box-shadow:0 0 14px rgba(255,190,40,1)}
+.xp.lv1,.xp.lv2,.xp.lv3,.xp.lvM{overflow:visible}
+@media (prefers-reduced-motion:reduce){.lv2,.lv3,.lvM,.xp.lvM i{animation:none}}
 .xp i{display:block;height:100%;background:var(--yel);border-radius:9px}
 /* sets */
 .ex header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
@@ -1013,7 +1026,8 @@ const fromLb=lb=>unit()==='kg'?lb/2.2046:lb;
 const fmt=n=>Math.round(n).toLocaleString();
 const dayKey=t=>{const d=new Date(t);return d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate()};
 /* level n needs 300+100n xp to reach n+1: 400, 500, 600... */
-const xpAt=L=>(L-1)*(300+50*L),lvlOf=x=>{x=Math.max(0,+x||0);let L=Math.max(1,Math.floor((-250+Math.sqrt(62500+200*(x+300)))/100));while(xpAt(L+1)<=x)L++;while(L>1&&xpAt(L)>x)L--;return L},lvlProg=x=>{const L=lvlOf(x),a=xpAt(L),n=xpAt(L+1)-a;return{L,into:Math.max(0,x-a),need:n,pct:Math.min(100,Math.max(0,(x-a)/n*100))}};
+const xpAt=L=>(L-1)*(300+50*L),lvlOf=x=>{x=Math.max(0,+x||0);let L=Math.max(1,Math.floor((-250+Math.sqrt(62500+200*(x+300)))/100));while(xpAt(L+1)<=x)L++;while(L>1&&xpAt(L)>x)L--;return Math.min(1000,L)},lvlProg=x=>{const L=lvlOf(x),a=xpAt(L),n=xpAt(L+1)-a;if(L>=1000)return{L,into:0,need:0,pct:100,max:true};return{L,into:Math.max(0,x-a),need:n,pct:Math.min(100,Math.max(0,(x-a)/n*100))}},
+lvCls=n=>n>=1000?'lvM':n>=180?'lv3':n>=90?'lv2':n>=30?'lv1':'',lvTxt=n=>`<span class="lv ${lvCls(n)}">${n>=1000?'Level MAX':'Level '+n}</span>`,xpTxt=x=>{const q=lvlProg(x);return q.max?'MAX':q.into+'/'+q.need+' XP'};
 function ago(t){const s=(Date.now()-t)/1000;if(s<90)return 'just now';if(s<3600)return Math.round(s/60)+' min ago';if(s<86400)return Math.round(s/3600)+' h ago';const d=Math.round(s/86400);return d===1?'yesterday':d<7?d+' days ago':new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}
 function wVol(w){return w.ex.reduce((t,e)=>t+e.sets.reduce((a,s)=>a+toLb(s.w,w.u)*(+s.r||0),0),0)}
 function liftBest(best,re,not){let m=0;for(const k in best)if(re.test(k)&&!(not&&not.test(k)))m=Math.max(m,best[k]);return m}
@@ -1445,11 +1459,11 @@ function trainView(){
     <div class="grow" style="min-width:0"><span class="live"><i></i>LIVE <span id="clock">0:00</span></span>
     <input id="wName" class="wname" value="${esc(c.name||autoName(c))}" aria-label="Workout name" maxlength="30" autocomplete="off"></div>
     <button class="wx" data-a="discard" aria-label="Discard workout">✕</button><button class="wend" data-a="finish">Finish</button></div>
-    <div class="wmeta mute"><span><b>${sets}</b> set${sets===1?'':'s'}</span><span><b>${fmt(vol)}</b> ${unit()}</span><span>Level ${st.level}</span></div></div></header><div class="wrap pad wpad">`:`<section class="hero pad"><div class="in">
+    <div class="wmeta mute"><span><b>${sets}</b> set${sets===1?'':'s'}</span><span><b>${fmt(vol)}</b> ${unit()}</span><span>${lvTxt(st.level)}</span></div></div></header><div class="wrap pad wpad">`:`<section class="hero pad"><div class="in">
     <div class="row" style="justify-content:space-between;align-items:flex-end">
       <div><p class="mute" style="margin:0 0 4px">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p>
       <h1>${c?'Session live':'Ready to lift'}</h1></div>
-      <div style="text-align:right;min-width:110px"><div style="font-weight:800">Level ${st.level}</div><div class="xp" style="width:110px;margin-top:6px"><i style="width:${lvlPct}%"></i></div></div>
+      <div style="text-align:right;min-width:110px"><div style="font-weight:800">${lvTxt(st.level)}</div><div class="xp ${lvCls(st.level)}" style="width:110px;margin-top:6px"><i style="width:${lvlPct}%"></i></div></div>
     </div>
     ${barbell(0,0)}
     <p class="mute" style="text-align:center;margin-top:4px">Every set you finish loads a plate.</p>
@@ -1546,7 +1560,7 @@ function friendsView(){
   const q=S.fq.trim().toLowerCase();
   const found=q?Object.entries(P).filter(([id,p])=>id!==S.me&&!hiddenUser(id)&&p.uname?.includes(q)&&(!p.unlisted||(S.profile.following||[]).includes(id)||(p.following||[]).includes(S.me)||p.uname===q)).slice(0,8):[];
   h+=`<form class="card" id="fForm" role="search"><h3>Add a friend</h3><div class="row" style="margin-top:10px"><input id="fQ" class="grow" type="search" placeholder="Search by username" value="${esc(S.fq)}" autocapitalize="off" aria-label="Search usernames"></div>
-    ${q?(found.length?found.map(([id,p])=>`<div class="row" style="margin-top:10px">${avatar(p,40)}<button class="ghost grow" style="text-align:left;color:var(--ink);padding:0" data-a="viewp" data-id="${esc(id)}"><b>@${esc(p.username)}</b>${roleTag(id,1)}<br><span class="mute">Level ${p.stats?.level||1}</span></button>${relBtn(id)}</div>`).join(''):`<p class="mute" style="margin-top:10px">Nobody with that username yet.</p>`):''}
+    ${q?(found.length?found.map(([id,p])=>`<div class="row" style="margin-top:10px">${avatar(p,40)}<button class="ghost grow" style="text-align:left;color:var(--ink);padding:0" data-a="viewp" data-id="${esc(id)}"><b>@${esc(p.username)}</b>${roleTag(id,1)}<br><span class="mute">${lvTxt(p.stats?.level||1)}</span></button>${relBtn(id)}</div>`).join(''):`<p class="mute" style="margin-top:10px">Nobody with that username yet.</p>`):''}
     ${S.owner?`<p class="mute" style="margin:12px 0 0">To add a friend, send them the app link. Once they sign up, search their username here.</p>`:''}
   </form>`;
   if(!q){const ri=reqIn(),ro=reqOut();
@@ -1568,14 +1582,14 @@ function friendsView(){
       return `<article class="post"><div class="row"><button class="ghost" style="padding:0" data-a="viewp" data-id="${esc(id)}" aria-label="View @${esc(p.username)}’s profile">${avatar(p,42)}</button><span class="grow"><b>@${esc(p.username)}</b>${roleTag(id,1)}<br><span class="mute">${ago(w.date)}</span></span><span style="text-align:right"><b class="big" style="font-size:22px">${fmt(w.vol)}</b><br><span class="mute">lb moved</span></span></div>
       <ul>${w.ex.slice(0,5).map(e=>`<li><b>${esc(e.n)}</b> <span class="mute">${e.sets.length} sets, best ${esc(Math.max(...e.sets.map(s=>Array.isArray(s)?+s[0]||0:+s?.w||0),0))} ${esc(w.u||'lb')}</span></li>`).join('')}${w.ex.length>5?`<li class="mute">+${w.ex.length-5} more</li>`:''}</ul>
       <div class="row"><button class="bump" data-a="bump" data-k="${esc(key)}" aria-pressed="${mine}">Fist bump${n?' ('+n+')':''}</button>${isAdmin()?`<button class="ghost danger" data-a="admpost" data-id="${esc(id)}" data-w="${esc(w.id)}">Hide post</button>`:''}</div></article>`}).join(''):`<p class="mute">No workouts from your friends yet.</p>`);
-    h+=`<h2 style="margin-top:22px">Your friends</h2>`+fol.map(id=>{const p=P[id];return `<div class="card row" style="padding:12px">${avatar(p,44)}<button class="ghost grow" style="text-align:left;color:var(--ink);padding:0" data-a="viewp" data-id="${esc(id)}"><b>@${esc(p.username)}</b>${roleTag(id,1)}<br><span class="mute" style="display:inline-flex;align-items:center;gap:4px">Level ${p.stats?.level||1}, ${flame(shownStreak(id,p),16)}${shownStreak(id,p)}-day streak</span></button><button class="ghost danger" data-a="unfollow" data-id="${esc(id)}">Remove</button></div>`}).join('');
+    h+=`<h2 style="margin-top:22px">Your friends</h2>`+fol.map(id=>{const p=P[id];return `<div class="card row" style="padding:12px">${avatar(p,44)}<button class="ghost grow" style="text-align:left;color:var(--ink);padding:0" data-a="viewp" data-id="${esc(id)}"><b>@${esc(p.username)}</b>${roleTag(id,1)}<br><span class="mute" style="display:inline-flex;align-items:center;gap:4px">${lvTxt(p.stats?.level||1)}, ${flame(shownStreak(id,p),16)}${shownStreak(id,p)}-day streak</span></button><button class="ghost danger" data-a="unfollow" data-id="${esc(id)}">Remove</button></div>`}).join('');
   }else h+=`<div class="card"><h3>No friends yet</h3><p class="mute" style="margin-top:6px">Search for a username above and send a request. Once they accept, you’ll see their workouts and muscles, give fist bumps and race them on the weekly leaderboard.</p></div>`;
   return h+'</div>';
 }
 
 function profileHead(p,s,id){
   return `<div class="card"><div class="ph-head">${avatar(p,84)}<div class="grow"><h2 style="margin:0">@${esc(p.username)}</h2>${roleTag(id)}<p class="mute" style="margin:6px 0 0"><b style="color:var(--ink)">${friendCount(id,p)}</b> friend${friendCount(id,p)===1?'':'s'}</p>${p.bio?`<p style="margin:6px 0 0">${esc(p.bio)}</p>`:''}</div></div>
-   <div class="row" style="margin-top:14px;gap:12px"><b>Level ${s.level}</b><div class="xp grow"><i style="width:${lvlProg(s.xp).pct}%"></i></div><span class="mute">${lvlProg(s.xp).into}/${lvlProg(s.xp).need} XP</span></div>
+   <div class="row" style="margin-top:14px;gap:12px"><b>${lvTxt(s.level)}</b><div class="xp grow ${lvCls(s.level)}"><i style="width:${lvlProg(s.xp).pct}%"></i></div><span class="mute">${xpTxt(s.xp)}</span></div>
    <div class="stats"><div><b class="big">${s.count}</b><span>Workouts</span></div><div><div style="display:flex;justify-content:center;align-items:center;gap:2px">${flame(s.streak,22)}<b class="big">${s.streak}</b></div><span>Day streak</span></div><div><b class="big">${s.prs}</b><span>Records</span></div><div><b class="big">${s.vol>=1e5?fmt(fromLb(s.vol)/1000)+'k':fmt(fromLb(s.vol))}</b><span>${unit()} moved</span></div></div></div>`;
 }
 function showcase(ids,own){
@@ -1765,7 +1779,7 @@ function homeView(){
     ${S.settings.bodyWeight?.v||S.settings.gender?`<div class="priv" title="Only you can see this"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2.4" fill="none"/></svg>${esc([S.settings.bodyWeight?.v?S.settings.bodyWeight.v+' '+S.settings.bodyWeight.u:'',S.settings.gender&&S.settings.gender!=='Prefer not to say'?S.settings.gender:''].filter(Boolean).join(', '))}<span>(only you can see this)</span></div>`:''}</div></div>
     <button class="streak" data-a="cal" aria-label="${s.streak} day streak. Open your streak calendar">${flame(s.streak,58)}<div class="grow"><div><b class="big ${tierOf(s.streak)}">${s.streak}</b> <span>day streak</span> <span class="xpm ${tierOf(s.streak)}">${xpMult(s.streak)}× XP</span></div><p class="mute" style="margin:2px 0 0">${msg} Tap for your calendar.</p></div></button>
     ${weekStrip()}
-    <div class="row" style="gap:12px;margin:16px 0 10px;flex-wrap:nowrap"><b style="white-space:nowrap">Level ${s.level}</b><div class="xp grow"><i style="width:${lvlProg(s.xp).pct}%"></i></div><span class="mute" style="white-space:nowrap">${lvlProg(s.xp).into}/${lvlProg(s.xp).need} XP</span></div>
+    <div class="row" style="gap:12px;margin:16px 0 10px;flex-wrap:nowrap"><b style="white-space:nowrap">${lvTxt(s.level)}</b><div class="xp grow ${lvCls(s.level)}"><i style="width:${lvlProg(s.xp).pct}%"></i></div><span class="mute" style="white-space:nowrap">${xpTxt(s.xp)}</span></div>
   </div></section><div class="wrap pad">`;
   if(S.note)h+=`<div class="note">${esc(S.note)}</div>`;
   if(!S.online)h+=`<div class="note">You’re offline. Workouts still save on this device and sync when you’re back online.</div>`;
@@ -1935,7 +1949,7 @@ function sheetHtml(){
   }else if(sh.k==='lvlset'){
     const self=sh.id===S.me,p=self?S.profile:S.profiles[sh.id],cur=lvlNow(sh.id),fx=S.lvlFix[sh.id];
     b=`<form id="lvlForm"><h2>Set ${self?'my':'@'+esc(p?.username||'')+'’s'} level</h2><p class="mute">${self?'You’re':'They’re'} level ${cur} now. Setting a level puts the XP bar at the start of that level, and ${self?'you':'they'} keep earning XP from there.</p>
-    <label for="lvN">Level (1 to 100)</label><input id="lvN" type="number" inputmode="numeric" min="1" max="100" step="1" value="${cur}">
+    <label for="lvN">Level (1 to 1000)</label><input id="lvN" type="number" inputmode="numeric" min="1" max="1000" step="1" value="${cur}">
     <div class="err" style="color:var(--red)" role="alert">${esc(S.formErr)}</div>
     <button class="btn-red btn-wide" style="margin-top:8px" type="submit">Save level</button>
     ${fx?`<button type="button" class="btn-wide ghost danger" style="margin-top:6px" data-a="lvlclear" data-id="${esc(sh.id)}">Remove my change and use the real level</button>`:''}
@@ -1943,7 +1957,7 @@ function sheetHtml(){
   }else if(sh.k==='lvlreq'){
     const p=S.profiles[sh.id];
     b=`<form id="lvlreqForm"><h2>Ask to change @${esc(p?.username||'')}’s level</h2><p class="mute">They’re level ${lvlNow(sh.id)} now. This goes to the owner, who approves or declines it. Nothing changes until then.</p>
-    <label for="lrN">New level (1 to 100)</label><input id="lrN" type="number" inputmode="numeric" min="1" max="100" step="1" placeholder="e.g. 12">
+    <label for="lrN">New level (1 to 1000)</label><input id="lrN" type="number" inputmode="numeric" min="1" max="1000" step="1" placeholder="e.g. 12">
     <label for="lrWhy">Reason</label><textarea id="lrWhy" maxlength="300" rows="3" placeholder="Why should it change?"></textarea>
     <div class="err" style="color:var(--red)" role="alert">${esc(S.formErr)}</div>
     <button class="btn-red btn-wide" type="submit">Send request</button>
@@ -2752,13 +2766,13 @@ document.addEventListener('submit',async ev=>{
   }
   if(f.id==='lvlForm'){
     if(!adminOk())return;const n=Math.round(+$('#lvN').value);
-    if(!(n>=1&&n<=100)){S.formErr='Enter a level from 1 to 100.';return render()}
+    if(!(n>=1&&n<=1000)){S.formErr='Enter a level from 1 to 1000.';return render()}
     const id=S.sheet.id;setLevel(id,n);S.formErr='';S.sheet={k:'admin'};render();toast(`Level set to ${n}`);return;
   }
   if(f.id==='lvlreqForm'){
     if(!isAdmin()||adminOk())return;const id=S.sheet.id,p=S.profiles[id],n=Math.round(+$('#lrN').value),reason=$('#lrWhy').value.trim().slice(0,300);
     if(!p||!canTouch(id))return;
-    if(!(n>=1&&n<=100)){S.formErr='Enter a level from 1 to 100.';return render()}
+    if(!(n>=1&&n<=1000)){S.formErr='Enter a level from 1 to 1000.';return render()}
     if(reason.length<5){S.formErr='Give a reason (at least 5 characters).';return render()}
     S.formErr='';S.sheet={k:'admin'};render();
     S.db.doc('levelreqs/'+id).set({by:S.me,byName:S.profile?.username||'admin',uname:p.username||'',level:n,reason,at:Date.now()}).then(()=>toast('Sent. The owner will approve or decline.')).catch(()=>toast('Couldn’t send. A request may already be pending.'));
