@@ -776,7 +776,7 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 
 const S={mode:'boot',cloud:false,db:null,user:null,me:null,viewer:null,owner:false,sample:null,
   profile:null,profiles:{},workouts:[],current:null,settings:{source:'lib',unit:'lb',rest:90,autoRest:false,custom:[]},exMenu:null,
-  tab:'home',src:null,bans:[],assets:null,pq:'',pm:'',fixes:{},grants:{},roles:{owner:null,admins:[]},hidden:[],aq:'',myT:[],allT:{},banReqs:[],bansDoc:{ids:[],until:{},info:{}},atab:'acc',online:navigator.onLine,q:'',muscle:'',aiQ:'',aiBusy:false,aiErr:'',fq:'',sheet:null,note:'',pick:false,added:0,formErr:''};
+  tab:'home',src:null,bans:[],assets:null,pq:'',pm:'',fixes:{},grants:{},roles:{owner:null,admins:[]},hidden:[],aq:'',myT:[],allT:{},banReqs:[],lvlFix:{},lvlReqs:[],bansDoc:{ids:[],until:{},info:{}},atab:'acc',online:navigator.onLine,q:'',muscle:'',aiQ:'',aiBusy:false,aiErr:'',fq:'',sheet:null,note:'',pick:false,added:0,formErr:''};
 
 /* ---------- icons ---------- */
 const I={
@@ -1045,6 +1045,7 @@ function stats(ws=S.workouts){
     longest:ws.reduce((m,w)=>w.start&&w.date>w.start?Math.max(m,Math.min(600,(w.date-w.start)/6e4)):m,0),
     wkend:ws.filter(w=>{const d=new Date(w.date).getDay();return d===0||d===6}).length};
   st.baseXp=st.xp;st.trophyXp=0;try{addTrophyXp(st,TR.filter(t=>!CTX_TR.includes(t.id)&&!LVL_TR.includes(t.id)));addTrophyXp(st,TR.filter(t=>LVL_TR.includes(t.id)))}catch(e){}
+  if(ws===S.workouts){const lf=S.lvlFix[S.me];if(lf&&typeof lf.off==='number'){st.xp=Math.max(0,st.xp+lf.off);st.level=Math.floor(st.xp/400)+1}}
   return st;
 }
 
@@ -1238,6 +1239,20 @@ function applyBans(){S.bans=S.bansDoc.ids.filter(id=>banActive(S.bansDoc,id))}
 function putBans(d){const ids=[...new Set(d.ids)].filter(id=>banActive(d,id)).slice(0,500),until={},info={};ids.forEach(id=>{if(d.until[id])until[id]=d.until[id];if(d.info[id])info[id]=d.info[id]});
   const doc={ids,until,info};S.bansDoc=doc;applyBans();queue('bans',()=>S.db.doc('admin/bans').set(doc))}
 const banLeft=id=>{const u=S.bansDoc.until[id];if(!u)return 'Permanent';const d=Math.max(1,Math.ceil((u-Date.now())/864e5));return `Until ${new Date(u).toLocaleDateString()} (${d} day${d>1?'s':''} left)`};
+const pendingLvls=()=>S.owner?S.lvlReqs.length:0;
+const myLvlReq=id=>S.lvlReqs.find(r=>r.uid===id);
+let lvlSub=0;
+function subLvlReqs(all){if(lvlSub>=(all?2:1)||!S.db)return;lvlSub=all?2:1;
+  const c=S.db.collection('levelreqs'),q=all?c:c.where('by','==',S.me);
+  q.onSnapshot(snap=>{S.lvlReqs=snap.docs.map(d=>({...d.data(),uid:d.id})).filter(r=>typeof r.reason==='string'&&r.level>0).sort((a,b)=>(a.at||0)-(b.at||0));if(ready)softRender()},()=>{lvlSub=0})}
+const lvlNow=id=>id===S.me?ctxStats(S.workouts,S.profile).level:(S.profiles[id]?.stats?.level||1);
+function setLevel(id,n){
+  n=Math.max(1,Math.min(100,Math.round(+n||1)));
+  const old=S.lvlFix[id]?.off||0,pub=id===S.me?ctxStats(S.workouts,S.profile).xp:(S.profiles[id]?.stats?.xp||0),base=pub-old;
+  const m={...S.lvlFix,[id]:{off:(n-1)*400-base,lvl:n,at:Date.now()}};S.lvlFix=m;queue('lvls',()=>S.db.doc('admin/levels').set({map:m}));
+  if(id===S.me)syncStreak();
+  else{const p=S.profiles[id];if(p){const body=JSON.parse(JSON.stringify(p));body.stats={...(body.stats||{}),xp:(n-1)*400,level:n};queue('adm'+id,()=>S.db.doc('profiles/'+id).set(body))}}
+  return n}
 let banSub=0;
 function subBanReqs(all){if(banSub>=(all?2:1)||!S.db)return;banSub=all?2:1;
   const c=S.db.collection('banreqs'),q=all?c:c.where('by','==',S.me);
@@ -1335,10 +1350,11 @@ function startCloud(){
     if(!snap.metadata.fromCache){gotP=true;go()}
     if(entered)softRender();
   },fail);
+  S.db.doc('admin/levels').onSnapshot(snap=>{S.lvlFix=snap.exists?JSON.parse(JSON.stringify(snap.data().map||{})):{};if(entered){syncStreak();softRender()}},()=>{});
   S.db.doc('admin/streaks').onSnapshot(snap=>{const m=snap.exists?snap.data().map||{}:{};S.fixes=JSON.parse(JSON.stringify(m));if(entered){syncStreak();softRender()}},()=>{});
   S.db.doc('tickets/'+S.me).onSnapshot(snap=>{if(dirty.has('t'+S.me))return;S.myT=snap.exists&&Array.isArray(snap.data().list)?JSON.parse(JSON.stringify(snap.data().list)):[];if(entered)softRender()},()=>{});
-  S.user.isOwner().then(o=>{if(!o)return;S.owner=true;subAllTickets();subBanReqs(true);ensureOwnerRole()});
-  S.db.doc('admin/roles').onSnapshot(snap=>{const v=snap.exists?snap.data():{};S.roles={owner:typeof v.owner==='string'?v.owner:null,admins:Array.isArray(v.admins)?v.admins.filter(x=>typeof x==='string'):[]};if(!snap.metadata.fromCache){rolesLoaded=true;ensureOwnerRole()}if(S.roles.admins.includes(S.me)){subAllTickets();subBanReqs(false)}if(ready)softRender()},()=>{});
+  S.user.isOwner().then(o=>{if(!o)return;S.owner=true;subAllTickets();subBanReqs(true);subLvlReqs(true);ensureOwnerRole()});
+  S.db.doc('admin/roles').onSnapshot(snap=>{const v=snap.exists?snap.data():{};S.roles={owner:typeof v.owner==='string'?v.owner:null,admins:Array.isArray(v.admins)?v.admins.filter(x=>typeof x==='string'):[]};if(!snap.metadata.fromCache){rolesLoaded=true;ensureOwnerRole()}if(S.roles.admins.includes(S.me)){subAllTickets();subBanReqs(false);subLvlReqs(false)}if(ready)softRender()},()=>{});
   S.db.doc('admin/hidden').onSnapshot(snap=>{S.hidden=snap.exists&&Array.isArray(snap.data().keys)?[...snap.data().keys]:[];if(ready)softRender()},()=>{});
   S.db.doc('admin/trophies').onSnapshot(snap=>{S.grants=snap.exists?JSON.parse(JSON.stringify(snap.data().map||{})):{};if(ready)softRender()},()=>{});
   S.db.doc('admin/bans').onSnapshot(snap=>{const v=snap.exists?snap.data():{};S.bansDoc={ids:Array.isArray(v.ids)?v.ids.filter(x=>typeof x==='string'):[],until:{...(v.until||{})},info:{...(v.info||{})}};applyBans();if(entered)softRender()},()=>{});
@@ -1358,7 +1374,7 @@ function startCloud(){
   },fail);
 }
 /* keep the streak friends see in step with the real one */
-function syncStreak(){if(!S.cloud||!S.profile||!S.profiles[S.me])return;const s=stats();if((S.profile.stats?.streak??-1)!==s.streak||!Array.isArray(S.profile.records))saveProfile(publicSummary())}
+function syncStreak(){if(!S.cloud||!S.profile||!S.profiles[S.me])return;const s=stats();if((S.profile.stats?.streak??-1)!==s.streak||!Array.isArray(S.profile.records)||(S.profile.stats?.level??-1)!==ctxStats(S.workouts,S.profile).level)saveProfile(publicSummary())}
 /* don't wipe a field someone is typing in */
 function softRender(){if(S.sheet?.k==='edit')return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&$('#app').contains(a))return;render()}
 
@@ -1569,7 +1585,7 @@ function admListHtml(){
   const list=Object.entries(S.profiles).filter(([id,p])=>id!==S.me&&!S.bans.includes(id)&&(!q||p.uname?.includes(q))).slice(0,q?30:60);
   if(!list.length)return `<p class="mute">${q?'No account with that username.':'Nobody else has made an account yet.'}</p>`;
   return list.map(([id,p])=>{const adm=(S.roles.admins||[]).includes(id);return `<div class="pickrow">${avatar(p,44)}<span class="nm" style="min-height:0"><b>@${esc(p.username)}</b>${roleTag(id,1)}${p.test?'<span class="st" style="margin-left:6px">Test</span>':''}<small>${p.stats?.count||0} workouts, joined ${new Date(p.created||Date.now()).toLocaleDateString()}</small></span></div>
-  <div class="row" style="margin:-4px 0 12px 54px">${canTouch(id)?`<button data-a="streak" data-id="${esc(id)}">Streak${S.fixes[id]?' (set)':''}</button><button data-a="grant" data-id="${esc(id)}">Trophies</button>`:'<span class="mute" style="align-self:center">Only the owner can change an admin</span>'}${!own&&!isStaff(id)?(myBanReq(id)?'<span class="st">Ban requested</span>':`<button class="btn-red" data-a="reqban" data-id="${esc(id)}">Request ban</button>`):''}${own?`<button class="${adm?'':'btn-blue'}" data-a="${adm?'rmadmin':'mkadmin'}" data-id="${esc(id)}">${adm?'Remove admin':'Make admin'}</button><button data-a="admdel" data-id="${esc(id)}">Delete</button><button class="btn-red" data-a="admban" data-id="${esc(id)}">Ban</button>`:''}</div>`}).join('');
+  <div class="row" style="margin:-4px 0 12px 54px">${canTouch(id)?`<button data-a="streak" data-id="${esc(id)}">Streak${S.fixes[id]?' (set)':''}</button><button data-a="grant" data-id="${esc(id)}">Trophies</button>${own?`<button data-a="lvl" data-id="${esc(id)}">Level${S.lvlFix[id]?' (set)':''}</button>`:(myLvlReq(id)?'<span class="st">Level requested</span>':`<button data-a="reqlvl" data-id="${esc(id)}">Request level</button>`)}`:'<span class="mute" style="align-self:center">Only the owner can change an admin</span>'}${!own&&!isStaff(id)?(myBanReq(id)?'<span class="st">Ban requested</span>':`<button class="btn-red" data-a="reqban" data-id="${esc(id)}">Request ban</button>`):''}${own?`<button class="${adm?'':'btn-blue'}" data-a="${adm?'rmadmin':'mkadmin'}" data-id="${esc(id)}">${adm?'Remove admin':'Make admin'}</button><button data-a="admdel" data-id="${esc(id)}">Delete</button><button class="btn-red" data-a="admban" data-id="${esc(id)}">Ban</button>`:''}</div>`}).join('');
 }
 function startDay(){let t=S.profile?.created||Date.now();for(const w of S.workouts)t=Math.min(t,w.date);for(const k of restDays())t=Math.min(t,keyTime(k));const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()}
 function dayState(d,days,rest,start){const k=dayKey(d),now=new Date(),today=k===dayKey(now);if(days.has(k))return 'w';if(rest.has(k))return 'r';if(!today&&d>now)return 'f';if(today)return 't';if(d.getTime()<start)return 'pre';return 'm'}
@@ -1715,7 +1731,7 @@ function homeView(){
   const restToday=restDays().includes(dayKey(Date.now()));
   const msg=today?'You trained today. Come back tomorrow to keep it going.':restToday?'Rest day logged. Your streak is safe today.':s.streak?'Train or log a rest day today to keep your streak alive.':'Finish a workout today to start a streak.';
   let h=`<section class="hero pad"><div class="in">
-    <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><p style="margin:0;font-weight:700">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'})}</p><button class="gear" data-a="settings" aria-label="Settings${unreadMine()||((isAdmin()&&awaitingAdmin())||pendingBans())?', new admin items':''}">${ico('gear')}${unreadMine()||(canAdmin()&&awaitingAdmin())||pendingBans()?'<span class="dot"></span>':''}</button></div>
+    <div class="row" style="justify-content:space-between;flex-wrap:nowrap"><p style="margin:0;font-weight:700">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'})}</p><button class="gear" data-a="settings" aria-label="Settings${unreadMine()||((isAdmin()&&awaitingAdmin())||pendingBans()||pendingLvls())?', new admin items':''}">${ico('gear')}${unreadMine()||(canAdmin()&&awaitingAdmin())||pendingBans()||pendingLvls()?'<span class="dot"></span>':''}</button></div>
     <div class="ph-head" style="margin-top:14px">${avatar(p,80)}<div class="grow"><h1 style="font-size:clamp(28px,7.5vw,42px);overflow-wrap:anywhere">@${esc(p.username)}</h1>${roleTag(S.me)||(S.owner&&S.cloud?ownerTag():'')}${S.cloud?`<button class="ghost" style="display:block;padding:0;min-height:0;margin-top:6px;color:inherit;font-weight:400" data-a="tabfriends"><b>${friendIds().length}</b> <span class="mute">friend${friendIds().length===1?'':'s'}</span></button>`:''}${p.bio?`<p class="mute" style="margin:6px 0 0">${esc(p.bio)}</p>`:''}
     ${S.settings.bodyWeight?.v||S.settings.gender?`<div class="priv" title="Only you can see this"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2" fill="currentColor"/><path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="2.4" fill="none"/></svg>${esc([S.settings.bodyWeight?.v?S.settings.bodyWeight.v+' '+S.settings.bodyWeight.u:'',S.settings.gender&&S.settings.gender!=='Prefer not to say'?S.settings.gender:''].filter(Boolean).join(', '))}<span>(only you can see this)</span></div>`:''}</div></div>
     <button class="streak" data-a="cal" aria-label="${s.streak} day streak. Open your streak calendar">${flame(s.streak,58)}<div class="grow"><div><b class="big ${tierOf(s.streak)}">${s.streak}</b> <span>day streak</span> <span class="xpm ${tierOf(s.streak)}">${xpMult(s.streak)}× XP</span></div><p class="mute" style="margin:2px 0 0">${msg} Tap for your calendar.</p></div></button>
@@ -1863,7 +1879,8 @@ function sheetHtml(){
     const own=adminOk(),list=Object.entries(S.profiles).filter(([id])=>id!==S.me&&!S.bans.includes(id));
     b=`<h2>Admin tools ${roleTag(S.me,1)}</h2><p class="mute">${own?'Only you and the admins you pick can see this. Admins can answer tickets, fix streaks, unlock trophies and hide posts for regular accounts. Only you can change an admin’s streak or trophies, make admins, delete or ban. Admins can ask you to ban someone and you approve or decline. Private workout history stays private, even from you.':'You’re an admin. You can answer tickets, fix streaks, unlock trophies and hide posts. To ban someone, send the owner a request with a reason. Only the owner can change an admin’s streak or trophies.'}</p>
     <div class="row" style="margin-top:12px"><button class="btn-blue grow" data-a="atickets">Support tickets${awaitingAdmin()?` (${awaitingAdmin()} waiting)`:''}</button>${own?`<button class="grow" data-a="streak" data-id="${esc(S.me)}">Set my streak</button>`:''}</div>
-    ${own?`<button class="btn-wide" style="margin-top:8px" data-a="grant" data-id="${esc(S.me)}">Unlock my trophies</button>`:''}
+    ${own?`<button class="btn-wide" style="margin-top:8px" data-a="grant" data-id="${esc(S.me)}">Unlock my trophies</button><button class="btn-wide" style="margin-top:8px" data-a="lvl" data-id="${esc(S.me)}">Set my level${S.lvlFix[S.me]?' (set)':''}</button>`:''}
+    ${own&&pendingLvls()?`<h3 style="margin:16px 0 8px">Level requests (${pendingLvls()})</h3>`+S.lvlReqs.map(r=>`<div class="card" style="margin:0 0 8px"><b>@${esc(S.profiles[r.uid]?.username||r.uname||'account')}</b> <span class="mute">to level ${+r.level}, asked by @${esc(r.byName||'admin')}</span><p style="margin:6px 0 10px">“${esc(r.reason)}”</p><div class="row"><button class="btn-blue grow" data-a="lvlok" data-id="${esc(r.uid)}">Approve</button><button class="grow" data-a="lvldeny" data-id="${esc(r.uid)}">Decline</button></div></div>`).join(''):''}
     ${own&&pendingBans()?`<h3 style="margin:16px 0 8px">Ban requests (${pendingBans()})</h3>`+S.banReqs.filter(r=>!S.bans.includes(r.uid)).map(r=>`<div class="card" style="margin:0 0 8px"><b>@${esc(S.profiles[r.uid]?.username||r.uname||'account')}</b> <span class="mute">asked by @${esc(r.byName||'admin')}</span><p style="margin:6px 0 10px">“${esc(r.reason)}”</p><div class="row"><button class="btn-red grow" data-a="banok" data-id="${esc(r.uid)}">Approve ban</button><button class="grow" data-a="bandeny" data-id="${esc(r.uid)}">Decline</button></div></div>`).join(''):''}
     ${own?`<div class="chips" role="group" aria-label="Admin lists" style="margin:16px 0 10px"><button data-a="atab" data-t="acc" aria-pressed="${S.atab!=='ban'}">Accounts (${list.length})</button><button data-a="atab" data-t="ban" aria-pressed="${S.atab==='ban'}">Banned (${S.bans.length})</button></div>`:`<h3 style="margin:16px 0 8px">Accounts (${list.length})</h3>`}
     ${own&&S.atab==='ban'?(S.bans.length?S.bans.map(id=>{const i=S.bansDoc.info[id]||{},p=S.profiles[id];return `<div class="card" style="margin:0 0 8px"><b>${esc(p?.username?'@'+p.username:i.n?'@'+i.n:'Removed account')}</b><p class="mute" style="margin:4px 0">${esc(banLeft(id))}${i.at?`. Banned ${new Date(i.at).toLocaleDateString()}`:''}</p>${i.why?`<p style="margin:4px 0 8px">“${esc(i.why)}”</p>`:''}<button class="btn-blue" data-a="unban" data-id="${esc(id)}">Unban</button></div>`}).join(''):'<p class="mute">Nobody is banned.</p>'):`<input id="admQ" type="search" placeholder="Search accounts by username" value="${esc(S.aq)}" aria-label="Search accounts" autocapitalize="off" autocomplete="off" style="margin-bottom:10px">
@@ -1886,6 +1903,22 @@ function sheetHtml(){
     <form id="bandurForm"><label for="bdDays">Or pick your own number of days</label><div class="row" style="flex-wrap:nowrap"><input id="bdDays" type="number" inputmode="numeric" min="1" max="3650" step="1" placeholder="e.g. 14" style="flex:1"><button class="btn-red" type="submit">Ban</button></div>
     <div class="err" style="color:var(--red)" role="alert">${esc(S.formErr)}</div></form>
     <button class="btn-wide" style="margin-top:6px" data-a="admin">Cancel</button>`;
+  }else if(sh.k==='lvlset'){
+    const self=sh.id===S.me,p=self?S.profile:S.profiles[sh.id],cur=lvlNow(sh.id),fx=S.lvlFix[sh.id];
+    b=`<form id="lvlForm"><h2>Set ${self?'my':'@'+esc(p?.username||'')+'’s'} level</h2><p class="mute">${self?'You’re':'They’re'} level ${cur} now. Setting a level puts the XP bar at the start of that level, and ${self?'you':'they'} keep earning XP from there.</p>
+    <label for="lvN">Level (1 to 100)</label><input id="lvN" type="number" inputmode="numeric" min="1" max="100" step="1" value="${cur}">
+    <div class="err" style="color:var(--red)" role="alert">${esc(S.formErr)}</div>
+    <button class="btn-red btn-wide" style="margin-top:8px" type="submit">Save level</button>
+    ${fx?`<button type="button" class="btn-wide ghost danger" style="margin-top:6px" data-a="lvlclear" data-id="${esc(sh.id)}">Remove my change and use the real level</button>`:''}
+    <button type="button" class="btn-wide" style="margin-top:6px" data-a="admin">Back</button></form>`;
+  }else if(sh.k==='lvlreq'){
+    const p=S.profiles[sh.id];
+    b=`<form id="lvlreqForm"><h2>Ask to change @${esc(p?.username||'')}’s level</h2><p class="mute">They’re level ${lvlNow(sh.id)} now. This goes to the owner, who approves or declines it. Nothing changes until then.</p>
+    <label for="lrN">New level (1 to 100)</label><input id="lrN" type="number" inputmode="numeric" min="1" max="100" step="1" placeholder="e.g. 12">
+    <label for="lrWhy">Reason</label><textarea id="lrWhy" maxlength="300" rows="3" placeholder="Why should it change?"></textarea>
+    <div class="err" style="color:var(--red)" role="alert">${esc(S.formErr)}</div>
+    <button class="btn-red btn-wide" type="submit">Send request</button>
+    <button type="button" class="btn-wide" style="margin-top:6px" data-a="admin">Cancel</button></form>`;
   }else if(sh.k==='banreq'){
     const p=S.profiles[sh.id];
     b=`<form id="banreqForm"><h2>Ask to ban @${esc(p?.username||'')}</h2><p class="mute">This goes to the owner, who approves or declines it. Nothing happens to the account until then. Say what they did.</p>
@@ -2027,10 +2060,10 @@ function timerCard(){
   </section>`}
 function beep(){alarm('done')}
 function fmtT(n){return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`}
-function startRest(t){restLen=Math.max(1,Math.min(3600,Math.round(t)));restEnd=Date.now()+restLen*1000;restPause=0;beeped=false;warned=restLen<=15;tick()}
+function startRest(t){restLen=Math.max(1,Math.min(3600,Math.round(t)));restEnd=Date.now()+restLen*1000;restPause=0;beeped=false;warned=restLen<=15;askNotifyOnce();restNoteCancel();tick()}
 function tick(){
   const box=$('#restBox'),st=tState(),dd=$('#tDial'),rr=dd?.getBoundingClientRect(),onTab=!!(dd&&S.mode==='app'&&rr.bottom>0&&rr.top<innerHeight-80)||!!$('#tBar');
-  if(st==='done'&&!beeped){beeped=true;beep()}
+  if(st==='done'&&!beeped){beeped=true;beep();if(document.hidden)webRestNote()}
   if(st==='run'&&!warned&&S.settings.warn10&&tLeft(st)<=10){warned=true;alarm('warn')}
   const d=$('#tDial');
   if(d){const n=tLeft(st);
@@ -2055,12 +2088,12 @@ function tAct(r){
   else if(r==='pause'){if(restEnd){restPause=Math.max(1,Math.ceil((restEnd-Date.now())/1000));restEnd=0}}
   else if(r==='resume'){if(restPause){restEnd=Date.now()+restPause*1000;restPause=0}}
   else{const dlt=+r;if(restPause){restPause=Math.max(1,restPause+dlt);restLen=Math.max(restLen,restPause)}else if(restEnd){restEnd=Math.max(Date.now()+1000,restEnd+dlt*1000);restLen=Math.max(restLen,Math.ceil((restEnd-Date.now())/1000));if(restEnd-Date.now()>10500)warned=false}}
-  tick()}
+  restNoteCancel();tick()}
 $('#restBox').addEventListener('click',e=>{const r=e.target.closest('[data-r]')?.dataset.r;if(!r)return;if(r==='open'){if(S.tab!=='train'){S.tab='train';location.hash='train';render()}$('#timerCard')?.scrollIntoView({block:'center',behavior:'smooth'});return}tAct(r)});
 
 /* ---------- settings, plates, warm-ups, look, reminders ---------- */
 const fmtW=n=>(+n||0).toLocaleString(undefined,{maximumFractionDigits:2});
-const SDEF={awake:true,vibe:true};
+const SDEF={awake:true,vibe:true,restNote:true};
 const sv=k=>S.settings[k]??SDEF[k]??false;
 const DEF={bar:{lb:45,kg:20},plates:{lb:[45,35,25,10,5,2.5],kg:[25,20,15,10,5,2.5,1.25]},jump:{lb:5,kg:2.5}};
 const PALL={lb:[55,45,35,25,15,10,5,2.5,1.25],kg:[25,20,15,10,5,2.5,2,1.25,1,0.5]};
@@ -2168,11 +2201,33 @@ async function deleteMyAccount(){toast('Deleting your account…');
 const nat=()=>!!window.Capacitor?.isNativePlatform?.();
 const plug=n=>nat()?(window.Capacitor.Plugins?.[n]||null):null;
 let actx=null;function ac(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume();return actx}catch(e){return null}}
-addEventListener('pointerdown',()=>ac(),{once:true,capture:true});
+function unlockAudio(){const a=ac();if(!a)return;try{const b=a.createBuffer(1,1,22050),sr=a.createBufferSource();sr.buffer=b;sr.connect(a.destination);sr.start(0)}catch(e){}}
+['pointerdown','touchend','click','keydown'].forEach(ev=>addEventListener(ev,unlockAudio,{capture:true,passive:true}));
 const SOUNDS={beep:[[880,0,.15,'sine'],[880,.2,.15,'sine'],[880,.4,.15,'sine']],chime:[[1047,0,.6,'sine'],[784,.22,.6,'sine'],[659,.44,.9,'sine']],buzz:[[180,0,.4,'square'],[180,.5,.4,'square']],warn:[[1320,0,.09,'sine']]};
-function alarm(kind){const snd=S.settings.sound||'beep';
-  if(snd!=='off'){const a=ac();if(a)for(const [f,t,d,ty] of SOUNDS[kind==='warn'?'warn':snd]||SOUNDS.beep){const o=a.createOscillator(),g=a.createGain(),s0=a.currentTime+t;o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(.0001,s0);g.gain.exponentialRampToValueAtTime(ty==='square'?.09:.25,s0+.015);g.gain.exponentialRampToValueAtTime(.0001,s0+d);o.connect(g).connect(a.destination);o.start(s0);o.stop(s0+d+.03)}}
-  if(sv('vibe')){const H=plug('Haptics');try{if(H)H.vibrate({duration:kind==='warn'?90:600});else navigator.vibrate?.(kind==='warn'?[90]:[220,120,220])}catch(e){}}}
+/* vibration: native app first, then the browser, then the iPhone Safari switch trick (taps only) */
+const canVibe=()=>!!plug('Haptics')||!!navigator.vibrate||IOSW;
+const IOSW=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function iosTick(){try{const l=document.createElement('label');l.style.cssText='position:fixed;left:-99px;top:0;opacity:0;pointer-events:none';l.innerHTML='<input type="checkbox" switch>';document.body.appendChild(l);l.click();setTimeout(()=>l.remove(),80)}catch(e){}}
+function buzz(kind){
+  const H=plug('Haptics');
+  try{
+    if(H){if(kind==='tap'&&H.impact)H.impact({style:'MEDIUM'});else if(H.vibrate)H.vibrate({duration:kind==='warn'?90:kind==='tap'?25:600});return true}
+    if(navigator.vibrate){return navigator.vibrate(kind==='warn'?[90]:kind==='tap'?[25]:[220,120,220])}
+    if(IOSW){iosTick();if(kind==='done')setTimeout(iosTick,140);return true}
+  }catch(e){}
+  return false}
+function playSnd(kind){const snd=S.settings.sound||'beep';if(snd==='off')return;const a=ac();if(!a)return;
+  const go=()=>{for(const [f,t,d,ty] of SOUNDS[kind==='warn'?'warn':snd]||SOUNDS.beep){const o=a.createOscillator(),g=a.createGain(),s0=a.currentTime+t+.01;o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(.0001,s0);g.gain.exponentialRampToValueAtTime(ty==='square'?.09:.25,s0+.015);g.gain.exponentialRampToValueAtTime(.0001,s0+d);o.connect(g).connect(a.destination);o.start(s0);o.stop(s0+d+.03)}};
+  if(a.state==='running')go();else{try{a.resume().then(go,go)}catch(e){go()}}}
+function alarm(kind){playSnd(kind);if(sv('vibe'))buzz(kind==='warn'?'warn':'done')}
+/* rest-over notification */
+async function restNoteCancel(){const ln=plug('LocalNotifications');if(ln)try{await ln.cancel({notifications:[{id:6990}]})}catch(e){}}
+async function restNoteSchedule(){if(!sv('restNote')||!restEnd||restEnd<=Date.now()+1500)return;const ln=plug('LocalNotifications');
+  try{if(ln){let pm=await ln.checkPermissions();if(pm.display!=='granted')return;await ln.cancel({notifications:[{id:6990}]});await ln.schedule({notifications:[{id:6990,title:'Rest is over',body:'Time for your next set.',schedule:{at:new Date(restEnd)}}]})}}catch(e){}}
+async function askNotifyOnce(){if(ls.get('ll_asknote',0))return;ls.set('ll_asknote',1);const ln=plug('LocalNotifications');
+  try{if(ln){const pm=await ln.checkPermissions();if(pm.display==='prompt'||pm.display==='prompt-with-rationale')await ln.requestPermissions()}else if('Notification' in window&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}}
+function webRestNote(){try{if(!sv('restNote')||nat()||!('Notification' in window)||Notification.permission!=='granted')return;const o={body:'Time for your next set.',tag:'plateup-rest',renotify:true};const sw=navigator.serviceWorker;(sw?sw.getRegistration():Promise.resolve(null)).then(r=>r?r.showNotification('Rest is over',o):new Notification('Rest is over',o)).catch(()=>{})}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(restEnd)restNoteSchedule()}else restNoteCancel()});
 let wakeL=null,wakeP=false,kaOn=false;
 async function wakeSync(){const need=!!(S.current&&sv('awake')&&S.mode==='app'&&document.visibilityState==='visible');const KA=plug('KeepAwake');
   try{if(KA){if(need!==kaOn){kaOn=need;await (need?KA.keepAwake():KA.allowSleep())}return}
@@ -2223,7 +2278,9 @@ function settingsHtml(pg){
     ${tog('splitRest','Different times for big lifts','Big lifts are things like squats, deadlifts, bench, rows and pull-ups. Everything else counts as small.')}
     ${st.splitRest?`<label>Big lifts</label>${chips('restBig',[120,150,180,240,300],st.restBig||180,fmtT)}<label>Small lifts</label>${chips('restSmall',[45,60,75,90,120],st.restSmall||90,fmtT)}`:''}
     <label>Sound when time’s up</label>${chips('sound',['beep','chime','buzz','off'],st.sound||'beep',x=>({beep:'Beep',chime:'Chime',buzz:'Buzzer',off:'No sound'})[x])}<p class="mute" style="margin:4px 0 0">Tap one to hear it.</p>
-    ${tog('vibe','Vibrate','Buzzes your phone when rest is over.')}
+    ${tog('vibe','Vibrate','Buzzes your phone when rest is over and when you finish a set.')}
+    <div class="trow"><div><b>Test vibration</b><small class="mute">${canVibe()?(nat()?'Buzzes through the app.':IOSW?'iPhone browsers only give a light tap and only when you tap. Use the Plate Up app for a full buzz.':'Press to feel it.'):'This browser can’t vibrate. On Android use Chrome; on iPhone use the Plate Up app.'}</small></div><button data-a="vtest">Try it</button></div>
+    ${tog('restNote','Rest-over notification','A notification when rest ends and Plate Up is in the background. Needs notifications turned on.')}
     ${tog('warn10','10-second warning','A short beep and buzz when 10 seconds are left.')}`}
   if(pg==='look'){const t=S.settings.theme||'auto',ac=S.settings.accent||'red';
     return `${back}<h2>Look</h2>
@@ -2267,7 +2324,7 @@ function settingsHtml(pg){
       <p class="mute" style="margin:0">iPhone: open this site in Safari, tap Share, then Add to Home Screen. Android: in Chrome, tap the menu, then Install app. On a computer, use the install icon in the address bar. If your signal drops at the gym, keep logging. It syncs when you’re back online.</p>
       <p class="mute" style="margin:8px 0 0">Signed in as ${esc(S.viewer?.email||'')}</p></div>
     <label>Help</label><button class="btn-wide" style="margin-bottom:8px" data-a="tutopen">Replay the tutorial</button><button class="btn-wide" data-a="support">Help and support${unreadMine()?` <span class="st new">${unreadMine()} new</span>`:''}</button>
-    ${canAdmin()&&S.cloud?`<label>Admin</label><button class="btn-wide" data-a="admin">${S.owner&&!adminOk()?'Admin sign-in':'Admin tools'}${awaitingAdmin()+pendingBans()?` <span class="st new">${awaitingAdmin()+pendingBans()} waiting</span>`:''}</button>`:''}
+    ${canAdmin()&&S.cloud?`<label>Admin</label><button class="btn-wide" data-a="admin">${S.owner&&!adminOk()?'Admin sign-in':'Admin tools'}${awaitingAdmin()+pendingBans()+pendingLvls()?` <span class="st new">${awaitingAdmin()+pendingBans()+pendingLvls()} waiting</span>`:''}</button>`:''}
     <label>Legal</label><div class="row" style="flex-wrap:nowrap"><button class="grow" data-a="legal" data-d="terms">Terms of Use</button><button class="grow" data-a="legal" data-d="privacy">Privacy Policy</button></div>
     <button class="btn-wide ghost danger" style="margin-top:18px" data-a="logout">Log out</button>`}
 
@@ -2455,13 +2512,19 @@ document.addEventListener('click',async ev=>{
     break}
   case 'bandur':{if(!adminOk()||S.sheet?.k!=='bandur')break;banNow(+b.dataset.d||0);break}
   case 'atab':S.atab=b.dataset.t==='ban'?'ban':'acc';S.keepScroll=true;render();break;
+  case 'lvl':{if(!adminOk())break;S.formErr='';S.sheet={k:'lvlset',id};render();break}
+  case 'lvlclear':{if(!adminOk())break;const m={...S.lvlFix};delete m[id];S.lvlFix=m;queue('lvls',()=>S.db.doc('admin/levels').set({map:m}));if(id===S.me)syncStreak();S.sheet={k:'admin'};render();toast('Level change removed');break}
+  case 'reqlvl':{if(!isAdmin()||adminOk())break;const p=S.profiles[id];if(!p)break;if(!canTouch(id)){toast('Only the owner can change an admin’s level.');break}if(myLvlReq(id)){toast('You already sent a request for this account.');break}S.formErr='';S.sheet={k:'lvlreq',id};render();break}
+  case 'lvlok':case 'lvldeny':{if(!adminOk())break;const r=S.lvlReqs.find(x=>x.uid===id);if(!r)break;
+    if(a==='lvlok'){const n=setLevel(id,r.level);toast(`Level set to ${n}`)}else toast('Request declined');
+    S.db.doc('levelreqs/'+id).delete().catch(()=>{});S.lvlReqs=S.lvlReqs.filter(x=>x.uid!==id);S.keepScroll=true;render();break}
   case 'unban':{if(!adminOk())break;const d={ids:S.bansDoc.ids.filter(x=>x!==id),until:{...S.bansDoc.until},info:{...S.bansDoc.info}};delete d.until[id];delete d.info[id];putBans(d);toast('Unbanned. Their account is back with all their data.');S.keepScroll=true;render();break}
   case 'admpost':{if(!isAdmin())break;const p=S.profiles[id],wid=b.dataset.w;if(!p)break;confirmBox('Hide this post?',`It’s hidden from the feed for everyone, including @${p.username}’s friends.`,'Hide',()=>{const k=id+':'+wid,h=[...new Set([...S.hidden,k])].slice(-500);S.hidden=h;queue('hidden',()=>S.db.doc('admin/hidden').set({keys:h}))});break}
   case 'rmphoto':{const old=S.profile.photo;saveProfile({photo:null,photoLocal:null,photoData:null});if(old&&S.assets)S.assets.delete(old).catch(()=>{});S.keepScroll=true;render();break}
   case 'tick':{const s=c.ex[i].sets[j];
     if(!s.d){if(!s.r){const p=$(`#r-${i}-${j}`);s.r=p?.placeholder&&p.placeholder!=='0'?p.placeholder:'';if(!s.w){const q=$(`#w-${i}-${j}`);if(q?.placeholder&&q.placeholder!=='0')s.w=q.placeholder}}
       if(!s.r){toast('Enter your reps first.');$(`#r-${i}-${j}`)?.focus();return}
-      s.d=true;S.added=1;S.anim={k:'tick',i,j,all:c.ex[i].sets.every(x=>x.d)};if(S.settings.autoRest)startRest(restFor(c.ex[i].n))}
+      s.d=true;S.added=1;S.anim={k:'tick',i,j,all:c.ex[i].sets.every(x=>x.d)};if(sv('vibe'))buzz('tap');if(S.settings.autoRest)startRest(restFor(c.ex[i].n))}
     else{s.d=false;S.anim={k:'untick',i,j}}
     saveCurrent();S.keepScroll=true;render();break}
   case 'addset':{c.ex[i].sets.push({w:'',r:'',d:false});S.anim={k:'add',i,j:c.ex[i].sets.length-1};saveCurrent();S.keepScroll=true;render();break}
@@ -2487,7 +2550,11 @@ document.addEventListener('click',async ev=>{
   case 'menuclose':S.keepScroll=true;render();break;
   case 'sset':S.sheet={k:'settings',p:b.dataset.p||null};S.formErr='';render();if(b.dataset.p)$('.sheet')?.scrollTo(0,0);break;
   case 'stog':{const k=b.dataset.k;saveSettings({[k]:!sv(k)});if(k==='awake')wakeSync();S.keepScroll=true;render();break}
-  case 'sval':{const k=b.dataset.k,raw=b.dataset.v,v=/^-?[\d.]+$/.test(raw)?+raw:raw;saveSettings({[k]:v});if(k==='sound'&&v!=='off')alarm('done');if(k==='remMode')scheduleReminders(false);S.keepScroll=true;render();break}
+  case 'sval':{const k=b.dataset.k,raw=b.dataset.v,v=/^-?[\d.]+$/.test(raw)?+raw:raw;
+    b.parentElement?.querySelectorAll('[data-a=sval]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+    S.settings={...S.settings,[k]:v};if(k==='sound'&&v!=='off')playSnd('done');
+    S.keepScroll=true;render();setTimeout(()=>{saveSettings({[k]:v});if(k==='remMode')scheduleReminders(false)},0);break}
+  case 'vtest':{const ok=buzz('done');playSnd('warn');toast(ok?'Buzz sent. If you felt nothing, check your phone’s vibration and silent settings.':'This browser can’t vibrate here.');break}
   case 'suval':{const k=b.dataset.k,u=unit();saveSettings({[k]:{...(DEF[k]||{}),...(S.settings[k]||{}),[u]:+b.dataset.v}});S.keepScroll=true;render();break}
   case 'plate':{const u=unit(),v=+b.dataset.v,cur=new Set(S.settings.plates?.[u]||DEF.plates[u]);cur.has(v)?cur.delete(v):cur.add(v);saveSettings({plates:{...DEF.plates,...(S.settings.plates||{}),[u]:[...cur].sort((x,y)=>y-x)}});S.keepScroll=true;render();break}
   case 'remtog':{if(!S.settings.remOn){saveSettings({remOn:true});if(plug('LocalNotifications')){const ok=await scheduleReminders(true);if(ok===false){saveSettings({remOn:false});toast('Turn on notifications for Plate Up in your phone’s settings, then try again.')}else toast('Reminder set')}else{try{if('Notification' in window&&Notification.permission==='default')await Notification.requestPermission()}catch(e){}toast('Reminder set')}}else{saveSettings({remOn:false});scheduleReminders(false)}S.keepScroll=true;render();break}
@@ -2653,6 +2720,20 @@ document.addEventListener('submit',async ev=>{
     const n=Math.round(+$('#bdDays').value);
     if(!(n>=1&&n<=3650)){S.formErr='Enter a number of days from 1 to 3650.';return render()}
     banNow(n);return;
+  }
+  if(f.id==='lvlForm'){
+    if(!adminOk())return;const n=Math.round(+$('#lvN').value);
+    if(!(n>=1&&n<=100)){S.formErr='Enter a level from 1 to 100.';return render()}
+    const id=S.sheet.id;setLevel(id,n);S.formErr='';S.sheet={k:'admin'};render();toast(`Level set to ${n}`);return;
+  }
+  if(f.id==='lvlreqForm'){
+    if(!isAdmin()||adminOk())return;const id=S.sheet.id,p=S.profiles[id],n=Math.round(+$('#lrN').value),reason=$('#lrWhy').value.trim().slice(0,300);
+    if(!p||!canTouch(id))return;
+    if(!(n>=1&&n<=100)){S.formErr='Enter a level from 1 to 100.';return render()}
+    if(reason.length<5){S.formErr='Give a reason (at least 5 characters).';return render()}
+    S.formErr='';S.sheet={k:'admin'};render();
+    S.db.doc('levelreqs/'+id).set({by:S.me,byName:S.profile?.username||'admin',uname:p.username||'',level:n,reason,at:Date.now()}).then(()=>toast('Sent. The owner will approve or decline.')).catch(()=>toast('Couldn’t send. A request may already be pending.'));
+    return;
   }
   if(f.id==='banreqForm'){
     if(!isAdmin()||adminOk())return;

@@ -15,8 +15,11 @@ service cloud.firestore {
       return isOwner() || (signedIn() && exists(rolesDoc()) && request.auth.uid in get(rolesDoc()).data.admins);
     }
     function bansDoc() { return /databases/$(database)/documents/admin/bans; }
+    // Banned while listed in ids, unless a timed ban's end time (until[uid], ms) has passed.
     function notBanned() {
-      return !exists(bansDoc()) || !(request.auth.uid in get(bansDoc()).data.ids);
+      return !exists(bansDoc()) || !(request.auth.uid in get(bansDoc()).data.ids)
+        || (request.auth.uid in get(bansDoc()).data.get('until', {})
+            && get(bansDoc()).data.get('until', {})[request.auth.uid] < request.time.toMillis());
     }
 
     // Public profiles: everyone signed in can read; you can only write your own; the owner can fix or delete any.
@@ -62,12 +65,27 @@ service cloud.firestore {
       allow update, delete: if isOwner();
     }
 
+    // Level change requests: an admin asks (with a reason), only the owner can approve or decline.
+    match /levelreqs/{target} {
+      allow create: if isAdmin() && !isOwner()
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() >= 5
+        && request.resource.data.reason.size() <= 300
+        && request.resource.data.level is int
+        && request.resource.data.level >= 1 && request.resource.data.level <= 100
+        && !(target in get(rolesDoc()).data.admins);
+      allow read: if isOwner() || (signedIn() && resource.data.by == request.auth.uid);
+      allow update, delete: if isOwner();
+    }
+
     // Admin settings.
     match /admin/ownercheck { allow read: if isOwner(); allow write: if false; }
     match /admin/roles     { allow read: if signedIn(); allow write: if isOwner(); }
     match /admin/bans      { allow read: if signedIn(); allow write: if isOwner(); }
     match /admin/streaks   { allow read: if signedIn(); allow write: if adminMayEdit(/databases/$(database)/documents/admin/streaks); }
     match /admin/trophies  { allow read: if signedIn(); allow write: if adminMayEdit(/databases/$(database)/documents/admin/trophies); }
+    match /admin/levels    { allow read: if signedIn(); allow write: if isOwner(); }
     match /admin/hidden    { allow read: if signedIn(); allow write: if isAdmin(); }
   }
 }
