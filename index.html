@@ -2,7 +2,7 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#18191c"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Plate Up"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Plate Up: log every set, keep your streak, earn trophies and train with friends.">
-<style>:root{padding:env(safe-area-inset-top) 0 0}.gate{min-height:100vh}[hidden]{display:none!important}img{max-width:100%}</style>
+<style>:root{padding:env(safe-area-inset-top) 0 0}.gate{min-height:calc(100vh - env(safe-area-inset-top,0px))}[hidden]{display:none!important}img{max-width:100%}</style>
 <title>Plate Up</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
@@ -18,7 +18,7 @@
 :root[data-theme=light] .hero{background:var(--card);background-image:none;color:var(--ink);border-bottom:1px solid var(--line)}:root[data-theme=light] .hero .mute,:root[data-theme=light] .hud span{color:var(--mute)}:root[data-theme=light] .hud div,:root[data-theme=light] .streak,:root[data-theme=light] .day,:root[data-theme=light] .hero .xp{background:var(--soft)}:root[data-theme=light] .day b{color:var(--ink)}:root[data-theme=light] .day{color:var(--mute)}:root[data-theme=light] button.streak{color:var(--ink)}:root[data-theme=light] button.streak:hover{background:var(--line)}:root[data-theme=light] .gear{background:var(--soft);color:var(--ink)}:root[data-theme=light] .dot{box-shadow:0 0 0 2px var(--card)}
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]) .hero{background:var(--card);background-image:none;color:var(--ink);border-bottom:1px solid var(--line)}:root:not([data-theme=dark]) .hero .mute,:root:not([data-theme=dark]) .hud span{color:var(--mute)}:root:not([data-theme=dark]) .hud div,:root:not([data-theme=dark]) .streak,:root:not([data-theme=dark]) .day,:root:not([data-theme=dark]) .hero .xp{background:var(--soft)}:root:not([data-theme=dark]) .day b{color:var(--ink)}:root:not([data-theme=dark]) .day{color:var(--mute)}:root:not([data-theme=dark]) button.streak{color:var(--ink)}:root:not([data-theme=dark]) button.streak:hover{background:var(--line)}:root:not([data-theme=dark]) .gear{background:var(--soft);color:var(--ink)}:root:not([data-theme=dark]) .dot{box-shadow:0 0 0 2px var(--card)}}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
+html{min-height:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;font-variation-settings:"wdth" 100;overflow-x:clip;margin:0}
 h1,h2,h3,.big{font-family:Archivo,system-ui,sans-serif;margin:0;line-height:1.05;letter-spacing:-.01em}
 h1{font-size:clamp(32px,7vw,46px);font-weight:850;font-stretch:118%;font-variation-settings:"wdth" 118}
@@ -282,7 +282,7 @@ button.day{border:0;min-height:0;font:inherit;cursor:pointer;width:100%}
 .mrow{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px;margin:6px 0}
 .mrow .tr{height:10px;background:var(--soft);border-radius:9px;overflow:hidden}.mrow .tr i{display:block;height:100%;border-radius:9px}
 /* swipeable workout */
-.whead{position:sticky;top:0;z-index:6;background:var(--bg);padding-top:max(14px,env(safe-area-inset-top));padding-bottom:10px;border-bottom:1px solid var(--line)}
+.whead{position:sticky;top:0;z-index:6;margin-top:calc(-1*env(safe-area-inset-top,0px));background:var(--bg);padding-top:max(14px,env(safe-area-inset-top));padding-bottom:10px;border-bottom:1px solid var(--line)}
 .wname{border:0;background:none;padding:0;min-height:0;font-size:clamp(30px,8.5vw,40px);font-weight:900;color:var(--ink);width:100%;font-variation-settings:"wdth" 105;letter-spacing:-.01em}
 .wname:focus-visible{outline:none;border-bottom:2px solid var(--blue)}
 .wx{width:52px;height:52px;min-height:52px;border-radius:50%;padding:0;flex:none;font-size:20px;background:var(--soft);border:1px solid var(--line)}
