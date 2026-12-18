@@ -12,7 +12,7 @@ FEATURES
 HOW TO INSTALL & USE
 
 1. Web / Home Screen (Easiest — iPhone, Android, or Desktop)
-	• Open: https://braylonlarocque4-pixel.github.io/plate-up/
+	• Open: https://plateupworkoutapp.github.io/plate-up/
 	• iPhone (Safari): Tap the Share icon -> "Add to Home Screen".
 	• Android (Chrome): Tap the menu (three dots) -> "Add to Home screen" or "Install app".
 2. Android (.apk)
