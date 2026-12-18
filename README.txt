@@ -18,7 +18,7 @@ HOW TO INSTALL & USE
 2. Android (.apk)
 	• Go to the Releases section on the right side of this GitHub page.
 	• Download the latest "app-debug.apk" and open it to install.
-3. iPhone (.ipa — Sideload)
+3. iPhone (.ipa — Sideload) (THERE IS NO IPA FILE RIGHT NOW)
 	• Go to the Releases section on the right side of this GitHub page.
 	• Download the latest "app-unsigned.ipa" and install it using SideStore, AltStore, or Sideloadly.
 
