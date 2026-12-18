@@ -863,8 +863,8 @@ function cup(t,size=64,cls=''){
     <text x="32" y="21" text-anchor="middle" font-family="Archivo,system-ui" font-weight="900" font-size="11" fill="#fff" opacity=".6">${esc(t.g)}</text>${base('RAT')}`;break;
   case 'crown':
     a=`${cupClassic(t,64).replace(/^<svg[^>]*>|<\/svg>$/g,'')}<path d="M15 9.5 17 0l7.5 6L32-1l7.5 7L47 0l2 9.5z" fill="${g}" stroke="#000" stroke-opacity=".25" stroke-width=".6"/><circle cx="17" cy="1" r="1.8" fill="var(--red)"/><circle cx="32" cy="0" r="2.2" fill="var(--blue)"/><circle cx="47" cy="1" r="1.8" fill="var(--grn)"/>`;break;
-  case 'torch':{const big=k[1];
-    a=`${shadow}<path d="M${big?14:19} 22c0-10 8-12 9-21 6 5 3 10 6 12 1-3 3-5 3-8 6 6 9 10 9 17z" fill="var(--yel)" transform="translate(${big?0:2} 0)"/><path d="M24 22c0-5 4-7 5-12 3 3 2 6 4 7 1-2 2-3 2-5 3 4 5 6 5 10z" fill="var(--red)"/>
+  case 'torch':{const big=k[1],fo=big?'var(--red)':'var(--yel)',fi=big?'var(--yel)':'#f26b1d';
+    a=`${shadow}<g transform="${big?'translate(32 26.5) scale(1.12) translate(-32 -26.5)':''}"><path d="M32 4C33 10 41 12.5 41 20C41 24 37.5 26.5 32 26.5C26.5 26.5 23 24 23 20C23 14.5 29.5 12 32 4Z" fill="${fo}"/><path d="M32 12.5C32.8 16 36.5 17.5 36.5 21.5C36.5 24.3 34.5 25.8 32 25.8C29.5 25.8 27.5 24.3 27.5 21.5C27.5 18.5 30.8 16.5 32 12.5Z" fill="${fi}"/></g>
     <path d="M20 22h24l-3 7H23z" fill="${g}"/><path d="M24 29h16l-4.5 22h-7z" fill="${g}"/>${shine('M27 31l2 16')}${base()}`;break}
   case 'cal':
     a=`${shadow}<rect x="10" y="6" width="44" height="42" rx="6" fill="${g}"/><rect x="10" y="6" width="44" height="11" rx="6" fill="#000" opacity=".28"/><rect x="18" y="2" width="4" height="9" rx="2" fill="#2a2b30"/><rect x="42" y="2" width="4" height="9" rx="2" fill="#2a2b30"/>
@@ -901,7 +901,7 @@ function cup(t,size=64,cls=''){
     a=`${shadow}<path d="M32 3l20 11.5v23L32 49 12 37.5v-23z" fill="${g}" stroke="#000" stroke-opacity=".3" stroke-width=".8"/><path d="M32 8l15.6 9v18L32 44 16.4 35V17z" fill="#1b1c20" opacity=".78"/>
     <text x="32" y="25" text-anchor="middle" font-family="Archivo,system-ui" font-weight="800" font-size="6" fill="${g}" letter-spacing=".6">LEVEL</text><text x="32" y="38" text-anchor="middle" font-family="Archivo,system-ui" font-weight="900" font-size="13" fill="${g}">${esc(t.g)}</text>${base('LVL')}`;break;
   case 'anvil':
-    a=`${shadow}<path d="M8 20h40c6 0 10-3 12-6v10c-2 4-7 6-14 6H40l-2 6h4v6H22v-6h4l-2-6h-8c-4-1-8-5-8-10z" fill="${g}" stroke="#000" stroke-opacity=".3" stroke-width=".8"/>${shine('M12 22h30')}${lbl('1000',28,8)}${base('LB')}`;break;
+    a=`${shadow}<g transform="translate(-2 0)"><path d="M8 20h40c6 0 10-3 12-6v10c-2 4-7 6-14 6H40l-2 6h4v14H22V36h4l-2-6h-8c-4-1-8-5-8-10z" fill="${g}" stroke="#000" stroke-opacity=".3" stroke-width=".8"/>${shine('M12 22h30')}</g>${lbl('1000',28,8)}${base('LB')}`;break;
   case 'watch':
     a=`${shadow}<rect x="28" y="2" width="8" height="5" rx="1.5" fill="#55585f"/><path d="M44 9l4-3 3 3-3 3" fill="#55585f"/><circle cx="32" cy="28" r="20" fill="${g}"/><circle cx="32" cy="28" r="15.5" fill="#f4f4f0"/>
     ${[...Array(12)].map((_,i)=>{const an=i*Math.PI/6;return `<path d="M${(32+13*Math.sin(an)).toFixed(1)} ${(28-13*Math.cos(an)).toFixed(1)}L${(32+15*Math.sin(an)).toFixed(1)} ${(28-15*Math.cos(an)).toFixed(1)}" stroke="#1b1c20" stroke-width="1.2"/>`}).join('')}
@@ -910,8 +910,9 @@ function cup(t,size=64,cls=''){
     a=`${shadow}<rect x="16" y="2" width="32" height="5" rx="2" fill="${g}"/><rect x="16" y="44" width="32" height="5" rx="2" fill="${g}"/><path d="M20 7h24c0 10-8 13-9 18 1 5 9 8 9 19H20c0-11 8-14 9-19-1-5-9-8-9-18z" fill="#cfe7ff" opacity=".35" stroke="${g}" stroke-width="1.4"/>
     <path d="M24 12h16c-2 5-6 7-8 10-2-3-6-5-8-10zM22 42c1-6 7-9 10-12 3 3 9 6 10 12z" fill="#f2c200"/><path d="M32 25v12" stroke="#f2c200" stroke-width="1.2" stroke-dasharray="1 1.5"/>${base()}`;break;
   case 'pennant':
-    a=`${shadow}<rect x="14" y="2" width="3.4" height="49" rx="1.4" fill="#55585f"/><circle cx="15.7" cy="3" r="2.6" fill="${g}"/><path d="M17.4 6L56 16 17.4 30z" fill="${g}" stroke="#000" stroke-opacity=".25" stroke-width=".7"/><path d="M17.4 6l38.6 10" stroke="#fff" stroke-opacity=".4" stroke-width="1.4"/>
-    <text x="32" y="21" text-anchor="middle" font-family="Archivo,system-ui" font-weight="900" font-size="7" fill="#1b1c20" transform="rotate(4 32 21)">WKND</text>${base('×10')}`;break;
+    a=`${shadow}<rect x="30.4" y="3" width="3.2" height="48" rx="1.4" fill="#55585f"/><circle cx="32" cy="3.6" r="2.8" fill="${g}"/><rect x="15" y="6.5" width="34" height="3.4" rx="1.7" fill="#55585f"/>
+    <path d="M18.5 9.9H45.5V30L32 38.5 18.5 30z" fill="${g}" stroke="#000" stroke-opacity=".25" stroke-width=".7"/><path d="M18.5 9.9H45.5" stroke="#fff" stroke-opacity=".4" stroke-width="1.4"/>
+    <text x="32" y="23" text-anchor="middle" font-family="Archivo,system-ui" font-weight="900" font-size="7.5" fill="#1b1c20">WKND</text>${base('×10')}`;break;
   case 'globe':
     a=`${shadow}<path d="M14 26a18 18 0 1 0 36 0" fill="none" stroke="#55585f" stroke-width="2.4"/><circle cx="32" cy="26" r="16" fill="#1d5fa8"/><path d="M22 16c4 2 3 6 7 7s2 6 5 8-1 7-4 6M38 12c-1 4 3 5 5 8s-2 6 1 9" stroke="#33d13f" stroke-width="4" fill="none" stroke-linecap="round"/>
     <circle cx="32" cy="26" r="16" fill="none" stroke="${g}" stroke-width="2"/><path d="M32 44v7M26 51h12" stroke="#55585f" stroke-width="2.4"/>${shine('M21 18a13 13 0 0 1 6-5')}${base()}`;break;
@@ -1803,7 +1804,7 @@ function sheetHtml(){
     ${sh.id!==S.me?`<button class="btn-wide ${blk?'':'ghost danger'}" style="margin-top:10px" data-a="${blk?'unblock':'block'}" data-id="${esc(sh.id)}">${blk?'Unblock':'Block'} @${esc(p.username)}</button>`:''}`;
   }else if(sh.k==='tinfo'){
     const t=sh.t,s=ctxStats(S.workouts,S.profile),[a,g]=t.f(s),ok=a>=g;
-    b=`<div style="text-align:center"><div style="display:flex;justify-content:center">${cup(t,120,ok?'':'lk')}</div><h2 style="margin:12px 0 6px">${esc(t.n)}</h2><p style="margin:0 0 8px">${rkTag(t)} <span class="mute">+${TXP[t.c]} XP when earned</span></p><p>${esc(t.d)}</p><p class="mute">${ok?'Earned':g>1?`Progress: ${fmt(Math.min(a,g))} of ${fmt(g)}`:'Not earned yet'}</p></div>`;
+    b=`<div style="text-align:center"><div style="display:flex;justify-content:center;width:100%;max-width:none;margin:0">${cup(t,120,ok?'':'lk')}</div><h2 style="margin:12px 0 6px">${esc(t.n)}</h2><p style="margin:0 0 8px">${rkTag(t)} <span class="mute">+${TXP[t.c]} XP when earned</span></p><p>${esc(t.d)}</p><p class="mute">${ok?'Earned':g>1?`Progress: ${fmt(Math.min(a,g))} of ${fmt(g)}`:'Not earned yet'}</p></div>`;
   }else if(sh.k==='edit'){
     const p=S.profile;
     b=`<form id="editForm"><h2>Edit profile</h2><label for="edName">Username</label><input id="edName" maxlength="20" value="${esc(p.username)}" autocapitalize="off" spellcheck="false">
@@ -2700,4 +2701,4 @@ window.__startApp=boot;
 }
 </script>
 <script src="js/firebase-app-compat.js"></script><script src="js/firebase-auth-compat.js"></script><script src="js/firebase-firestore-compat.js"></script><script src="js/fbshim.js"></script>
-<script>if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let rl=0;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!rl){rl=1;location.reload()}});addEventListener('load',()=>navigator.serviceWorker.register('sw.js').then(r=>{r.update().catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)r.update().catch(()=>{})})}).catch(()=>{}))}</script></body></html>
+<script>if('serviceWorker' in navigator){const had=!!navigator.serviceWorker.controller;let rl=0;const go=()=>{if(rl)return;if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){addEventListener('focusout',()=>setTimeout(go,400),{once:true});return}rl=1;location.reload()};navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)go()});addEventListener('load',()=>navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const u=()=>r.update().catch(()=>{});u();setInterval(u,15*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)u()})}).catch(()=>{}))}</script></body></html>
