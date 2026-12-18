@@ -1368,7 +1368,7 @@ function gateView(){
   const who=S.viewer?.name;
   let body;
   if(S.cloud&&S.bans.includes(S.me)){
-    body=`<div class="card" style="text-align:center"><h2>This account was removed</h2><p class="mute">The app’s admin removed your account, so you can’t make a new one here. ${S.bansDoc.until[S.me]?`This ban ends on ${new Date(S.bansDoc.until[S.me]).toLocaleDateString()}. Open the app again then.`:'If you think that’s a mistake, ask them.'}</p></div>`;
+    body=`<div class="card" style="text-align:center"><h2>This account was removed</h2><p class="mute">The app’s admin removed your account, so you can’t make a new one here. ${S.bansDoc.until[S.me]?`This ban ends on ${new Date(S.bansDoc.until[S.me]).toLocaleDateString()}. Open the app again then.`:'If you think that’s a mistake, ask them.'}</p><button class="btn-wide" style="margin-top:12px" data-a="logout">Log out</button></div>`;
   }else if(!reg){
     body=`<div class="card" style="text-align:center">
       <div style="display:flex;justify-content:center">${avatar(p,96)}</div>
