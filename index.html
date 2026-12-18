@@ -135,8 +135,13 @@ ol.steps{padding-left:22px;margin:0 0 16px}ol.steps li{margin-bottom:8px}
 .stats .big{font-size:26px}
 .stats span{display:block;font-size:12px;color:var(--mute)}
 .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
-.tro{background:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;min-height:0;border-radius:14px;text-align:center;font-weight:600;font-size:13px;line-height:1.2}
+.tro{background:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;padding:8px 4px;min-height:0;border-radius:14px;text-align:center;font-weight:600;font-size:13px;line-height:1.2}
 .tro small{color:var(--mute);font-weight:500;font-size:12px}
+.tro .tart{height:62px;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.tro .tnm{min-height:2.4em;display:flex;align-items:center;justify-content:center}
+.rk{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:99px;color:#fff;line-height:1.5}
+.rk.grn{background:#1f9a52}.rk.blue{background:#2366e0}.rk.yel{background:#f2c200;color:#141518}.rk.red{background:#e2382b}
+.tsort{margin:2px 0 12px}
 .tro[aria-pressed=true]{background:rgba(242,194,0,.22);background:color-mix(in srgb,var(--yel) 22%,transparent)}
 .lk{filter:grayscale(1);opacity:.32}
 .show{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -771,7 +776,7 @@ const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.par
 
 const S={mode:'boot',cloud:false,db:null,user:null,me:null,viewer:null,owner:false,sample:null,
   profile:null,profiles:{},workouts:[],current:null,settings:{source:'lib',unit:'lb',rest:90,autoRest:false,custom:[]},exMenu:null,
-  tab:'home',src:null,bans:[],assets:null,pq:'',pm:'',fixes:{},grants:{},roles:{owner:null,admins:[]},hidden:[],aq:'',myT:[],allT:{},banReqs:[],online:navigator.onLine,q:'',muscle:'',aiQ:'',aiBusy:false,aiErr:'',fq:'',sheet:null,note:'',pick:false,added:0,formErr:''};
+  tab:'home',src:null,bans:[],assets:null,pq:'',pm:'',fixes:{},grants:{},roles:{owner:null,admins:[]},hidden:[],aq:'',myT:[],allT:{},banReqs:[],bansDoc:{ids:[],until:{},info:{}},atab:'acc',online:navigator.onLine,q:'',muscle:'',aiQ:'',aiBusy:false,aiErr:'',fq:'',sheet:null,note:'',pick:false,added:0,formErr:''};
 
 /* ---------- icons ---------- */
 const I={
@@ -1091,11 +1096,20 @@ const earnedNat=(t,s)=>{const [a,b]=t.f(s);return a>=b};
 const TXP={grn:50,blue:100,yel:200,red:400},CTX_TR=['squad','hype','hype50'],LVL_TR=['lvl10','lvl25'];
 function addTrophyXp(st,list){const x=list.reduce((a,t)=>a+(earnedNat(t,st)?TXP[t.c]||0:0),0);st.xp+=x;st.trophyXp=(st.trophyXp||0)+x;st.level=Math.floor(st.xp/400)+1}
 const earned=(t,s)=>!!s.granted?.has(t.id)||earnedNat(t,s);
+const RANK={grn:['Common',1],blue:['Rare',2],yel:['Epic',3],red:['Legendary',4]};
+const rkTag=t=>`<span class="rk ${t.c}">${RANK[t.c][0]}</span>`;
+const TSORTS=[['def','Default'],['xp','XP'],['rank','Rank'],['earned','Earned'],['close','Closest']];
+function sortTR(list,s,mode){
+  const idx=new Map(TR.map((t,i)=>[t.id,i])),ratio=t=>{const [a,b]=t.f(s);return b?Math.min(1,a/b):0};
+  const by={xp:(x,y)=>TXP[y.c]-TXP[x.c],rank:(x,y)=>RANK[y.c][1]-RANK[x.c][1],
+    earned:(x,y)=>(earned(y,s)?1:0)-(earned(x,s)?1:0),
+    close:(x,y)=>{const ex=earned(x,s),ey=earned(y,s);return ex!==ey?(ex?1:-1):ratio(y)-ratio(x)}}[mode];
+  return by?[...list].sort((x,y)=>by(x,y)||idx.get(x.id)-idx.get(y.id)):list}
 function tro(t,s,opts={}){
   const ok=earned(t,s),[a,b]=t.f(s);
   const prog=ok?(earnedNat(t,s)?'Earned':'Unlocked by admin'):b>1?`${fmt(Math.min(a,b))} / ${fmt(b)}`:'Locked';
   return `<button class="tro" data-a="${opts.pick?'pin':'tinfo'}" data-id="${t.id}" ${opts.pick?`aria-pressed="${(S.profile?.pinned||[]).includes(t.id)}"`:''} ${opts.pick&&!ok?'disabled':''}>
-   ${cup(t,62,ok?'':'lk')}<span>${esc(t.n)}</span><small>${prog}</small><small class="txp${ok?' on':''}">+${TXP[t.c]} XP</small></button>`;
+   <div class="tart">${cup(t,62,ok?'':'lk')}</div><span class="tnm">${esc(t.n)}</span><small>${prog}</small>${rkTag(t)}<small class="txp${ok?' on':''}">+${TXP[t.c]} XP</small></button>`;
 }
 
 /* ---------- persistence ---------- */
@@ -1218,6 +1232,11 @@ const isStaff=id=>isOwnerId(id)||(S.roles.admins||[]).includes(id);
 const canTouch=id=>adminOk()||!isStaff(id);
 const pendingBans=()=>S.owner?S.banReqs.filter(r=>!S.bans.includes(r.uid)).length:0;
 const myBanReq=id=>S.banReqs.find(r=>r.uid===id);
+const banActive=(d,id)=>d.ids.includes(id)&&!(d.until[id]&&d.until[id]<Date.now());
+function applyBans(){S.bans=S.bansDoc.ids.filter(id=>banActive(S.bansDoc,id))}
+function putBans(d){const ids=[...new Set(d.ids)].filter(id=>banActive(d,id)).slice(0,500),until={},info={};ids.forEach(id=>{if(d.until[id])until[id]=d.until[id];if(d.info[id])info[id]=d.info[id]});
+  const doc={ids,until,info};S.bansDoc=doc;applyBans();queue('bans',()=>S.db.doc('admin/bans').set(doc))}
+const banLeft=id=>{const u=S.bansDoc.until[id];if(!u)return 'Permanent';const d=Math.max(1,Math.ceil((u-Date.now())/864e5));return `Until ${new Date(u).toLocaleDateString()} (${d} day${d>1?'s':''} left)`};
 let banSub=0;
 function subBanReqs(all){if(banSub>=(all?2:1)||!S.db)return;banSub=all?2:1;
   const c=S.db.collection('banreqs'),q=all?c:c.where('by','==',S.me);
@@ -1321,7 +1340,7 @@ function startCloud(){
   S.db.doc('admin/roles').onSnapshot(snap=>{const v=snap.exists?snap.data():{};S.roles={owner:typeof v.owner==='string'?v.owner:null,admins:Array.isArray(v.admins)?v.admins.filter(x=>typeof x==='string'):[]};if(!snap.metadata.fromCache){rolesLoaded=true;ensureOwnerRole()}if(S.roles.admins.includes(S.me)){subAllTickets();subBanReqs(false)}if(ready)softRender()},()=>{});
   S.db.doc('admin/hidden').onSnapshot(snap=>{S.hidden=snap.exists&&Array.isArray(snap.data().keys)?[...snap.data().keys]:[];if(ready)softRender()},()=>{});
   S.db.doc('admin/trophies').onSnapshot(snap=>{S.grants=snap.exists?JSON.parse(JSON.stringify(snap.data().map||{})):{};if(ready)softRender()},()=>{});
-  S.db.doc('admin/bans').onSnapshot(snap=>{S.bans=snap.exists?[...(snap.data().ids||[])].filter(x=>typeof x==='string'):[];if(entered)softRender()},()=>{});
+  S.db.doc('admin/bans').onSnapshot(snap=>{const v=snap.exists?snap.data():{};S.bansDoc={ids:Array.isArray(v.ids)?v.ids.filter(x=>typeof x==='string'):[],until:{...(v.until||{})},info:{...(v.info||{})}};applyBans();if(entered)softRender()},()=>{});
   S.db.collection(base()).onSnapshot(snap=>{
     const ws=[];
     for(const d of snap.docs){const v=d.data();
@@ -1348,7 +1367,7 @@ function gateView(){
   const who=S.viewer?.name;
   let body;
   if(S.cloud&&S.bans.includes(S.me)){
-    body=`<div class="card" style="text-align:center"><h2>This account was removed</h2><p class="mute">The app’s admin removed your account, so you can’t make a new one here. If you think that’s a mistake, ask them.</p></div>`;
+    body=`<div class="card" style="text-align:center"><h2>This account was removed</h2><p class="mute">The app’s admin removed your account, so you can’t make a new one here. ${S.bansDoc.until[S.me]?`This ban ends on ${new Date(S.bansDoc.until[S.me]).toLocaleDateString()}. Open the app again then.`:'If you think that’s a mistake, ask them.'}</p></div>`;
   }else if(!reg){
     body=`<div class="card" style="text-align:center">
       <div style="display:flex;justify-content:center">${avatar(p,96)}</div>
@@ -1710,7 +1729,7 @@ function homeView(){
   h+=muscleCard();
   h+=`<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Trophy showcase</h2><button data-a="pickmode" aria-pressed="${S.pick}">${S.pick?'Done':'Edit'}</button></div><p class="mute" style="margin:6px 0 12px">${S.pick?'Tap up to 3 earned trophies below to show on your profile.':'Friends see these when they open your profile.'}</p>${showcase((p.pinned||[]).filter(id=>{const t=TR.find(x=>x.id===id);return t&&earned(t,s)}),true)}</div>`;
   const got=TR.filter(t=>earned(t,s)).length;
-  h+=`<div class="card"><h2>Trophies <span class="mute" style="font-size:16px">${got} of ${TR.length}</span></h2><div class="tgrid">${TR.map(t=>tro(t,s,{pick:S.pick})).join('')}</div></div>`;
+  h+=`<div class="card"><h2>Trophies <span class="mute" style="font-size:16px">${got} of ${TR.length}</span></h2><div class="chips tsort" role="group" aria-label="Sort trophies">${TSORTS.map(([k,l])=>`<button data-a="tsort" data-k="${k}" aria-pressed="${(S.tsort||'def')===k}">${l}</button>`).join('')}</div><div class="tgrid">${sortTR(TR,s,S.tsort||'def').map(t=>tro(t,s,{pick:S.pick})).join('')}</div></div>`;
   const prs=Object.entries(s.best).sort((a,b)=>b[1]-a[1]).slice(0,10);
   h+=`<div class="card"><h2>Personal records</h2>${prs.length?prs.map(([n,v])=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span style="text-transform:capitalize">${esc(n)}</span><b>${fmt(fromLb(v))} ${unit()}</b></div>`).join(''):'<p class="mute">Finish a workout with weights to set your first records.</p>'}</div>`;
   h+=`<div class="card"><h2>History</h2>${S.workouts.length?S.workouts.slice(0,30).map(w=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between"><b>${new Date(w.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}</b><span class="mute">${fmt(fromLb(wVol(w)))} ${unit()}</span></div>
@@ -1784,7 +1803,7 @@ function sheetHtml(){
     ${sh.id!==S.me?`<button class="btn-wide ${blk?'':'ghost danger'}" style="margin-top:10px" data-a="${blk?'unblock':'block'}" data-id="${esc(sh.id)}">${blk?'Unblock':'Block'} @${esc(p.username)}</button>`:''}`;
   }else if(sh.k==='tinfo'){
     const t=sh.t,s=ctxStats(S.workouts,S.profile),[a,g]=t.f(s),ok=a>=g;
-    b=`<div style="text-align:center"><div style="display:flex;justify-content:center">${cup(t,120,ok?'':'lk')}</div><h2 style="margin-top:12px">${esc(t.n)}</h2><p>${esc(t.d)}</p><p class="mute">${ok?'Earned':g>1?`Progress: ${fmt(Math.min(a,g))} of ${fmt(g)}`:'Not earned yet'}</p></div>`;
+    b=`<div style="text-align:center"><div style="display:flex;justify-content:center">${cup(t,120,ok?'':'lk')}</div><h2 style="margin:12px 0 6px">${esc(t.n)}</h2><p style="margin:0 0 8px">${rkTag(t)} <span class="mute">+${TXP[t.c]} XP when earned</span></p><p>${esc(t.d)}</p><p class="mute">${ok?'Earned':g>1?`Progress: ${fmt(Math.min(a,g))} of ${fmt(g)}`:'Not earned yet'}</p></div>`;
   }else if(sh.k==='edit'){
     const p=S.profile;
     b=`<form id="editForm"><h2>Edit profile</h2><label for="edName">Username</label><input id="edName" maxlength="20" value="${esc(p.username)}" autocapitalize="off" spellcheck="false">
@@ -1845,11 +1864,10 @@ function sheetHtml(){
     <div class="row" style="margin-top:12px"><button class="btn-blue grow" data-a="atickets">Support tickets${awaitingAdmin()?` (${awaitingAdmin()} waiting)`:''}</button>${own?`<button class="grow" data-a="streak" data-id="${esc(S.me)}">Set my streak</button>`:''}</div>
     ${own?`<button class="btn-wide" style="margin-top:8px" data-a="grant" data-id="${esc(S.me)}">Unlock my trophies</button>`:''}
     ${own&&pendingBans()?`<h3 style="margin:16px 0 8px">Ban requests (${pendingBans()})</h3>`+S.banReqs.filter(r=>!S.bans.includes(r.uid)).map(r=>`<div class="card" style="margin:0 0 8px"><b>@${esc(S.profiles[r.uid]?.username||r.uname||'account')}</b> <span class="mute">asked by @${esc(r.byName||'admin')}</span><p style="margin:6px 0 10px">“${esc(r.reason)}”</p><div class="row"><button class="btn-red grow" data-a="banok" data-id="${esc(r.uid)}">Approve ban</button><button class="grow" data-a="bandeny" data-id="${esc(r.uid)}">Decline</button></div></div>`).join(''):''}
-    <h3 style="margin:16px 0 8px">Accounts (${list.length})</h3>
-    <input id="admQ" type="search" placeholder="Search accounts by username" value="${esc(S.aq)}" aria-label="Search accounts" autocapitalize="off" autocomplete="off" style="margin-bottom:10px">
-    <div id="admList">${admListHtml()}</div>
-    ${own&&S.bans.length?`<h3 style="margin:14px 0 8px">Banned (${S.bans.length})</h3>`+S.bans.map(id=>`<div class="pickrow"><span class="nm" style="min-height:0"><b>${S.profiles[id]?'@'+esc(S.profiles[id].username):'Removed account'}</b></span><button data-a="unban" data-id="${esc(id)}">Unban</button></div>`).join(''):''}
-    ${own?'<div class="row" style="margin-top:14px"><button class="grow" data-a="adminpw">Change admin password</button><button class="grow" data-a="adminlock">Lock admin tools</button></div>':''}
+    ${own?`<div class="chips" role="group" aria-label="Admin lists" style="margin:16px 0 10px"><button data-a="atab" data-t="acc" aria-pressed="${S.atab!=='ban'}">Accounts (${list.length})</button><button data-a="atab" data-t="ban" aria-pressed="${S.atab==='ban'}">Banned (${S.bans.length})</button></div>`:`<h3 style="margin:16px 0 8px">Accounts (${list.length})</h3>`}
+    ${own&&S.atab==='ban'?(S.bans.length?S.bans.map(id=>{const i=S.bansDoc.info[id]||{},p=S.profiles[id];return `<div class="card" style="margin:0 0 8px"><b>${esc(p?.username?'@'+p.username:i.n?'@'+i.n:'Removed account')}</b><p class="mute" style="margin:4px 0">${esc(banLeft(id))}${i.at?`. Banned ${new Date(i.at).toLocaleDateString()}`:''}</p>${i.why?`<p style="margin:4px 0 8px">“${esc(i.why)}”</p>`:''}<button class="btn-blue" data-a="unban" data-id="${esc(id)}">Unban</button></div>`}).join(''):'<p class="mute">Nobody is banned.</p>'):`<input id="admQ" type="search" placeholder="Search accounts by username" value="${esc(S.aq)}" aria-label="Search accounts" autocapitalize="off" autocomplete="off" style="margin-bottom:10px">
+    <div id="admList">${admListHtml()}</div>`}
+    ${own?'<div class="row" style="margin-top:14px"><button class="grow" data-a="adminlock">Lock admin tools</button></div>':''}
     <button class="btn-wide" style="margin-top:8px" data-a="settings">Back to settings</button>`;
   }else if(sh.k==='alogin'){
     const lock=ls.get('ll_alock',{n:0,until:0});
@@ -1860,6 +1878,11 @@ function sheetHtml(){
     <button class="btn-red btn-wide" type="submit" ${lock.until>Date.now()?'disabled':''}>Sign in as admin</button></form>`;
   }else if(sh.k==='apw'){
     b=`<form id="apwForm"><h2>Change admin password</h2><label for="np1">New password</label><input id="np1" type="password" autocomplete="new-password"><label for="np2">Type it again</label><input id="np2" type="password" autocomplete="new-password"><p class="mute">At least 10 characters. Don’t use one you use anywhere else.</p><div class="err" style="color:var(--red)" role="alert">${esc(S.formErr)}</div><button class="btn-red btn-wide" type="submit">Save password</button></form>`;
+  }else if(sh.k==='bandur'){
+    const p=S.profiles[sh.id];
+    b=`<h2>Ban @${esc(p?.username||sh.req?.uname||'this account')}</h2>${sh.req?`<p class="mute">@${esc(sh.req.byName||'An admin')} asked: “${esc(sh.req.reason)}”</p>`:''}<p class="mute">Their profile is deleted and they can’t make a new one until the ban ends. How long?</p>
+    <div class="row" style="margin:12px 0">${[[1,'1 day'],[7,'7 days'],[30,'30 days'],[0,'Permanent']].map(([d,l])=>`<button class="${d?'':'btn-red '}grow" data-a="bandur" data-d="${d}">${l}</button>`).join('')}</div>
+    <button class="btn-wide" data-a="admin">Cancel</button>`;
   }else if(sh.k==='banreq'){
     const p=S.profiles[sh.id];
     b=`<form id="banreqForm"><h2>Ask to ban @${esc(p?.username||'')}</h2><p class="mute">This goes to the owner, who approves or declines it. Nothing happens to the account until then. Say what they did.</p>
@@ -2303,11 +2326,13 @@ function openEx(x){S.sheet={k:'ex',x,back:S.sheet?.k==='pick'};S.keepScroll=true
 function validName(n){return /^[a-zA-Z0-9_]{3,20}$/.test(n)}
 function taken(n){const u=n.toLowerCase();return Object.entries(S.profiles).some(([id,p])=>id!==S.me&&p.uname===u)}
 function confirmBox(title,text,yes,fn,back){S.sheet={k:'confirm',title,text,yes,fn,back};render()}
-function adminDelete(id,ban){
+function adminDelete(id,ban,days,why){
   const p=S.profiles[id];
   queue('adm'+id,()=>S.db.doc('profiles/'+id).delete());
   if(okId(p?.photo)&&S.assets)S.assets.delete(p.photo).catch(()=>{});
-  if(ban){const ids=[...new Set([...S.bans,id])].slice(0,500);S.bans=ids;queue('bans',()=>S.db.doc('admin/bans').set({ids}))}
+  if(ban){const d={ids:[...S.bansDoc.ids,id],until:{...S.bansDoc.until},info:{...S.bansDoc.info}};
+    if(days>0)d.until[id]=Date.now()+days*864e5;else delete d.until[id];
+    d.info[id]={n:p?.username||d.info[id]?.n||'',at:Date.now(),d:days>0?days:0,why:String(why||'').slice(0,300)};putBans(d)}
   toast(ban?'Account banned':'Profile deleted');
 }
 async function squareJpeg(file,size){
@@ -2413,14 +2438,19 @@ document.addEventListener('click',async ev=>{
   case 'tcat':S.tcat=b.dataset.c;document.querySelectorAll('[data-a=tcat]').forEach(x=>x.setAttribute('aria-pressed',x===b));break;
   case 'tstatus':{const sh=S.sheet;if(sh.asAdmin&&!isAdmin())break;const list=ticketsOf(sh.u),t=list.find(x=>x.id===sh.id);if(!t)break;t.status=t.status==='open'?'closed':'open';putTickets(sh.u,list);S.keepScroll=true;render();break}
   case 'admdel':{if(!adminOk())break;const p=S.profiles[id];confirmBox(`Delete @${p?.username}’s profile?`,'Their profile, photo, posts and trophies are removed from the app. They can make a new account unless you ban them.','Delete',()=>adminDelete(id,false),{k:'admin'});break}
-  case 'admban':{if(!adminOk())break;const p=S.profiles[id];confirmBox(`Ban @${p?.username||'this account'}?`,'Deletes their profile and stops this account from making a new one here.','Ban',()=>adminDelete(id,true),{k:'admin'});break}
+  case 'admban':{if(!adminOk())break;S.sheet={k:'bandur',id};render();break}
+  case 'admban_old':{if(!adminOk())break;const p=S.profiles[id];confirmBox(`Ban @${p?.username||'this account'}?`,'Deletes their profile and stops this account from making a new one here.','Ban',()=>adminDelete(id,true),{k:'admin'});break}
   case 'reqban':{if(!isAdmin()||adminOk())break;const p=S.profiles[id];if(!p)break;if(isStaff(id)){toast('Only the owner can ban an admin.');break}if(myBanReq(id)){toast('You already sent a request for this account.');break}S.formErr='';S.sheet={k:'banreq',id};render();break}
   case 'banok':case 'bandeny':{if(!adminOk())break;const r=S.banReqs.find(x=>x.uid===id);if(!r)break;
     const done=()=>{S.banReqs=S.banReqs.filter(x=>x.uid!==id);S.keepScroll=true;render()};
-    if(a==='banok'){const p=S.profiles[id];confirmBox(`Ban @${p?.username||r.uname||'this account'}?`,`Requested by @${r.byName||'an admin'}: “${r.reason}”. This deletes their profile and stops this account from making a new one.`,'Approve ban',()=>{adminDelete(id,true);S.db.doc('banreqs/'+id).delete().catch(()=>{});S.banReqs=S.banReqs.filter(x=>x.uid!==id)},{k:'admin'})}
-    else{S.db.doc('banreqs/'+id).delete().then(()=>{toast('Request declined')}).catch(()=>toast('Couldn’t decline. Try again.'));done()}
+    if(a==='banok'){S.sheet={k:'bandur',id,req:r};render()}
+    if(a==='bandeny'){S.db.doc('banreqs/'+id).delete().then(()=>{toast('Request declined')}).catch(()=>toast('Couldn’t decline. Try again.'));done()}
     break}
-  case 'unban':{if(!adminOk())break;const ids=S.bans.filter(x=>x!==id);S.bans=ids;queue('bans',()=>S.db.doc('admin/bans').set({ids}));toast('Unbanned');S.keepScroll=true;render();break}
+  case 'bandur':{if(!adminOk()||S.sheet?.k!=='bandur')break;const sh=S.sheet,tid=sh.id,days=+b.dataset.d||0;
+    adminDelete(tid,true,days,sh.req?.reason||'');if(sh.req){S.db.doc('banreqs/'+tid).delete().catch(()=>{});S.banReqs=S.banReqs.filter(x=>x.uid!==tid)}
+    S.sheet={k:'admin'};S.atab='acc';render();toast(days?`Banned for ${days} day${days>1?'s':''}`:'Banned permanently');break}
+  case 'atab':S.atab=b.dataset.t==='ban'?'ban':'acc';S.keepScroll=true;render();break;
+  case 'unban':{if(!adminOk())break;const d={ids:S.bansDoc.ids.filter(x=>x!==id),until:{...S.bansDoc.until},info:{...S.bansDoc.info}};delete d.until[id];delete d.info[id];putBans(d);toast('Unbanned');S.keepScroll=true;render();break}
   case 'admpost':{if(!isAdmin())break;const p=S.profiles[id],wid=b.dataset.w;if(!p)break;confirmBox('Hide this post?',`It’s hidden from the feed for everyone, including @${p.username}’s friends.`,'Hide',()=>{const k=id+':'+wid,h=[...new Set([...S.hidden,k])].slice(-500);S.hidden=h;queue('hidden',()=>S.db.doc('admin/hidden').set({keys:h}))});break}
   case 'rmphoto':{const old=S.profile.photo;saveProfile({photo:null,photoLocal:null,photoData:null});if(old&&S.assets)S.assets.delete(old).catch(()=>{});S.keepScroll=true;render();break}
   case 'tick':{const s=c.ex[i].sets[j];
@@ -2508,6 +2538,7 @@ document.addEventListener('click',async ev=>{
     const keys=Object.keys(m);if(keys.length>300)keys.sort((x,y)=>m[x]-m[y]).slice(0,keys.length-300).forEach(x=>delete m[x]);
     saveProfile({bumps:m});S.keepScroll=true;render();break}
   case 'viewp':if(blockedMe(id)&&!isAdmin()){toast('This account isn’t available.');break}S.sheet={k:'user',id};render();break;
+  case 'tsort':S.tsort=b.dataset.k;S.keepScroll=true;render();break;
   case 'pickmode':S.pick=!S.pick;S.keepScroll=true;render();break;
   case 'pin':{let p=[...(S.profile.pinned||[])];if(p.includes(id))p=p.filter(x=>x!==id);else{if(p.length>=3){toast('You can pin 3. Unpin one first.');return}p.push(id)}saveProfile({pinned:p});S.keepScroll=true;render();break}
   case 'tinfo':S.sheet={k:'tinfo',t:TR.find(t=>t.id===id)};render();break;
